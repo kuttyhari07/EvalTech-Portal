@@ -194,9 +194,10 @@ export class StudentPortalController {
     }
 
     // Determine target exam: specific examId or first available
+    const examIdStr = typeof examId === 'string' ? examId : undefined;
     const targetExamId =
-      examId && availableExams.some((e) => e._id.toString() === examId.toString())
-        ? examId
+      examIdStr && availableExams.some((e) => e._id.toString() === examIdStr)
+        ? examIdStr
         : availableExams[0]._id;
 
     const selectedExam = availableExams.find(

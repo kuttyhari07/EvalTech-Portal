@@ -4,7 +4,14 @@ export interface IAIUsageLog extends Document {
   userId: mongoose.Types.ObjectId;
   organizationId?: mongoose.Types.ObjectId;
   prompt: string;
-  action: 'generate_questions' | 'improve_question' | 'generate_rubric' | 'assistant';
+  action:
+    | 'generate_questions'
+    | 'improve_question'
+    | 'generate_rubric'
+    | 'assistant'
+    | 'generate_coding_question'
+    | 'generate_from_document'
+    | 'code_review';
   questionCountGenerated: number;
   tokensUsed?: number;
   success: boolean;
@@ -19,7 +26,15 @@ const aiUsageLogSchema = new Schema<IAIUsageLog>(
     prompt: { type: String, required: true },
     action: {
       type: String,
-      enum: ['generate_questions', 'improve_question', 'generate_rubric', 'assistant'],
+      enum: [
+        'generate_questions',
+        'improve_question',
+        'generate_rubric',
+        'assistant',
+        'generate_coding_question',
+        'generate_from_document',
+        'code_review',
+      ],
       default: 'generate_questions',
       index: true,
     },

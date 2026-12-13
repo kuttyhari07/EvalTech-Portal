@@ -224,7 +224,7 @@ export class StudentController {
     let studentIds: any[] | null = null;
 
     // If filtering by class
-    if (classId) {
+    if (typeof classId === 'string' && classId.trim()) {
       const enrollments = await ClassEnrollment.find({ classId, status: 'active' });
       studentIds = enrollments.map((e) => e.studentId);
     }

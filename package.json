@@ -16,12 +16,12 @@
     "start": "node server/dist/server.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "concurrently": "^9.1.2"
   },
   "overrides": {
-    "monaco-editor": {
-      "dompurify": "3.4.17"
-    }
+    "dompurify": "^3.5.1"
   },
   "allowScripts": {
     "esbuild": true

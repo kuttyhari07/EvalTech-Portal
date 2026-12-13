@@ -4,6 +4,7 @@ import { AIQuestionService, GeneratedQuestionItemSchema } from '../services/aiQu
 import { Question, QuestionBank, ProgrammingQuestion, ProgrammingTestCase } from '../models';
 import { AuthRequest } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
+import { DifficultyLevel, QuestionType } from '../constants';
 
 const generateSchema = z.object({
   subject: z.string().min(1, 'Subject is required'),
@@ -171,7 +172,9 @@ export class AIController {
 
       for (const q of data.questions) {
         const rawDifficulty = String(q.difficulty || 'medium').toLowerCase();
-        const difficulty = ['easy', 'medium', 'hard'].includes(rawDifficulty) ? rawDifficulty : 'medium';
+        const difficulty: DifficultyLevel = (
+          ['easy', 'medium', 'hard'].includes(rawDifficulty) ? rawDifficulty : 'medium'
+        ) as DifficultyLevel;
 
         if (q.type === 'programming') {
           // Create base Question entry
@@ -246,11 +249,22 @@ export class AIController {
           savedDocs.push(baseQ);
         } else {
           // Standard MCQ / True False / Short Answer
-          let qType = String(q.type || 'mcq').toLowerCase();
-          if (['multiple-choice', 'single_choice'].includes(qType)) qType = 'mcq';
-          if (!['mcq', 'multiple_select', 'true_false', 'fill_blank', 'short_answer', 'long_answer', 'code', 'programming'].includes(qType)) {
-            qType = 'mcq';
-          }
+          let rawType = String(q.type || 'mcq').toLowerCase();
+          if (['multiple-choice', 'single_choice'].includes(rawType)) rawType = 'mcq';
+          const validTypes: QuestionType[] = [
+            'mcq',
+            'multiple_select',
+            'true_false',
+            'fill_blank',
+            'short_answer',
+            'long_answer',
+            'code',
+            'programming',
+            'debugging',
+          ];
+          const qType: QuestionType = validTypes.includes(rawType as QuestionType)
+            ? (rawType as QuestionType)
+            : 'mcq';
 
           const rawOpts = Array.isArray(q.options) ? q.options : [];
           const formattedOptions = rawOpts.map((opt: any, idx: number) => {
