@@ -17,8 +17,69 @@ export class RazorpayService {
     return (
       Boolean(config.RAZORPAY_KEY_ID) &&
       Boolean(config.RAZORPAY_KEY_SECRET) &&
-      config.RAZORPAY_KEY_ID !== 'rzp_test_placeholder_key'
+      config.RAZORPAY_KEY_ID !== 'rzp_test_placeholder_key' &&
+      config.RAZORPAY_KEY_SECRET !== 'rzp_test_placeholder_secret'
     );
+  }
+
+  private static createHttpError(message: string, statusCode: number): Error & { statusCode: number; isOperational: boolean } {
+    const err = new Error(message) as Error & { statusCode: number; isOperational: boolean };
+    err.statusCode = statusCode;
+    err.isOperational = true;
+    return err;
+  }
+
+  /**
+   * Creates an order directly on Razorpay Orders API (amount in paise, minimum 100 paise).
+   */
+  static async createGatewayOrder(params: {
+    amount: number; // paise
+    currency?: string;
+    receipt?: string;
+    notes?: Record<string, string>;
+  }) {
+    const amountPaise = Math.round(Number(params.amount));
+    if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+      throw this.createHttpError('Minimum order amount is 100 paise (INR 1.00).', 400);
+    }
+
+    const currency = (params.currency || 'INR').toUpperCase();
+    const receipt = params.receipt || `rcpt_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+
+    const client = this.getClient();
+    if (!client) {
+      throw this.createHttpError('Razorpay credentials are not configured.', 401);
+    }
+
+    try {
+      const order = await client.orders.create({
+        amount: amountPaise,
+        currency,
+        receipt,
+        notes: params.notes,
+      });
+
+      return {
+        order_id: order.id,
+        amount: Number(order.amount),
+        currency: order.currency,
+        receipt: order.receipt || receipt,
+        key_id: config.RAZORPAY_KEY_ID,
+      };
+    } catch (err: any) {
+      const apiStatus = err?.statusCode || err?.error?.statusCode;
+      const errDesc =
+        err?.error?.description ||
+        err?.description ||
+        err?.message ||
+        'Failed to create Razorpay order';
+
+      if (apiStatus === 401 || /authentication failed/i.test(String(errDesc))) {
+        throw this.createHttpError(`Razorpay authentication failed: ${errDesc}`, 401);
+      }
+
+      throw this.createHttpError(`Razorpay order creation failed: ${errDesc}`, 500);
+    }
   }
 
   static getClient(): Razorpay | null {
@@ -42,19 +103,23 @@ export class RazorpayService {
 
     const amount = params.billingCycle === 'yearly' ? plan.priceYearly : plan.priceMonthly;
     if (amount <= 0) {
-      throw new Error('Free plans do not require payment processing');
+      throw this.createHttpError('Free plans do not require payment processing', 400);
+    }
+
+    const amountPaise = Math.round(amount * 100);
+    if (amountPaise < 100) {
+      throw this.createHttpError('Minimum order amount is 100 paise (INR 1.00).', 400);
     }
 
     const receipt = `rcpt_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const invoiceNumber = `INV-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
 
     let razorpayOrderId = `order_sim_${Date.now()}`;
+    const isTestMode = !this.isConfigured();
 
-    const client = this.getClient();
-    if (client) {
-      // Amount in paise (1 INR = 100 paise)
-      const order = await client.orders.create({
-        amount: Math.round(amount * 100),
+    if (!isTestMode) {
+      const gatewayOrder = await this.createGatewayOrder({
+        amount: amountPaise,
         currency: 'INR',
         receipt,
         notes: {
@@ -64,7 +129,7 @@ export class RazorpayService {
           billingCycle: params.billingCycle,
         },
       });
-      razorpayOrderId = order.id;
+      razorpayOrderId = gatewayOrder.order_id;
     } else {
       console.log(`[Razorpay] Sandbox/Test mode active. Generated simulated order: ${razorpayOrderId}`);
     }
@@ -74,6 +139,7 @@ export class RazorpayService {
       targetType: params.targetType,
       targetId: params.targetId,
       planId: plan._id,
+      paymentMethod: 'razorpay',
       razorpayOrderId,
       amount,
       currency: 'INR',
@@ -83,15 +149,18 @@ export class RazorpayService {
       metadata: {
         billingCycle: params.billingCycle,
         planName: plan.name,
-        testMode: !client,
+        testMode: isTestMode,
       },
     });
 
     return {
       orderId: razorpayOrderId,
+      order_id: razorpayOrderId,
       amount,
+      amountPaise,
       currency: 'INR',
       keyId: config.RAZORPAY_KEY_ID,
+      key_id: config.RAZORPAY_KEY_ID,
       paymentId: payment._id,
       plan: {
         id: plan._id,
@@ -99,7 +168,7 @@ export class RazorpayService {
         tier: plan.tier,
         maxStudents: plan.maxStudents,
       },
-      isTestMode: !client,
+      isTestMode,
     };
   }
 
@@ -117,12 +186,22 @@ export class RazorpayService {
       return true;
     }
 
+    if (!orderId || !paymentId || !signature) {
+      return false;
+    }
+
     const generatedSignature = crypto
       .createHmac('sha256', config.RAZORPAY_KEY_SECRET)
       .update(`${orderId}|${paymentId}`)
       .digest('hex');
 
-    return generatedSignature === signature;
+    const expectedBuf = Buffer.from(generatedSignature, 'utf8');
+    const actualBuf = Buffer.from(signature, 'utf8');
+    if (expectedBuf.length !== actualBuf.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(expectedBuf, actualBuf);
   }
 
   /**
@@ -140,12 +219,12 @@ export class RazorpayService {
     );
 
     if (!isValid) {
-      throw new Error('Payment verification failed. Invalid cryptographic signature.');
+      throw this.createHttpError('Payment verification failed. Invalid cryptographic signature.', 400);
     }
 
     const payment = await Payment.findOne({ razorpayOrderId: params.razorpayOrderId });
     if (!payment) {
-      throw new Error(`Payment record not found for order ${params.razorpayOrderId}`);
+      throw this.createHttpError(`Payment record not found for order ${params.razorpayOrderId}`, 404);
     }
 
     // Avoid duplicate processing (idempotency)
@@ -187,6 +266,7 @@ export class RazorpayService {
     );
 
     payment.status = 'captured';
+    payment.paymentMethod = 'razorpay';
     payment.razorpayPaymentId = params.razorpayPaymentId;
     payment.razorpaySignature = params.razorpaySignature;
     payment.subscriptionId = subscription._id;

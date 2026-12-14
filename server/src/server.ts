@@ -36,6 +36,8 @@ import studentPortalRoutes from './routes/studentPortal.routes';
 import practiceRoutes from './routes/practice.routes';
 import aiAdvancedRoutes from './routes/aiAdvanced.routes';
 import upiPaymentRoutes from './routes/upiPayment.routes';
+import { SubscriptionController } from './controllers/subscription.controller';
+import { optionalAuthenticate } from './middleware/auth';
 
 const app = express();
 
@@ -106,6 +108,8 @@ app.use('/api/student-portal', studentPortalRoutes);
 app.use('/api/practice', practiceRoutes);
 app.use('/api/ai-advanced', aiAdvancedRoutes);
 app.use('/api/direct-upi', upiPaymentRoutes);
+app.post('/api/create-order', optionalAuthenticate, SubscriptionController.createCheckoutOrder);
+app.post('/api/verify-payment', optionalAuthenticate, SubscriptionController.verifyPayment);
 
 // Centralized Error Handling
 

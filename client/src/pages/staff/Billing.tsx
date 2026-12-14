@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { openRazorpayCheckout } from '../../utils/razorpay';
 import { Subscription, SubscriptionPlan, CapacityCheck } from '../../types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -33,6 +35,7 @@ import {
 } from 'lucide-react';
 
 export const StaffBilling: React.FC = () => {
+  const { user } = useAuth();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [capacity, setCapacity] = useState<CapacityCheck | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
@@ -40,7 +43,9 @@ export const StaffBilling: React.FC = () => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [loading, setLoading] = useState(true);
   const [upgradingPlanId, setUpgradingPlanId] = useState<string | null>(null);
+  const [upiLoadingPlanId, setUpiLoadingPlanId] = useState<string | null>(null);
   const [upgradeSuccess, setUpgradeSuccess] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   // Direct UPI Order & Polling State
   const [upiOrder, setUpiOrder] = useState<any>(null);
@@ -95,30 +100,95 @@ export const StaffBilling: React.FC = () => {
     return () => clearInterval(interval);
   }, [isUpiModalOpen, upiOrder, pollingStatus]);
 
-  const handleUpgrade = async (plan: SubscriptionPlan) => {
-    // If Free Tier, activate immediately
+  const handleRazorpayCheckout = async (plan: SubscriptionPlan) => {
+    setCheckoutError(null);
+    setUpgradeSuccess(null);
+
     if (plan.priceMonthly === 0) {
-      setUpgradingPlanId(plan._id);
-      try {
-        await api.post('/subscriptions/checkout', { planId: plan._id, billingCycle });
-        await api.post('/subscriptions/verify', {
-          razorpayOrderId: `free_${Date.now()}`,
-          razorpayPaymentId: `free_${Date.now()}`,
-          razorpaySignature: 'free_plan',
-        });
-        setUpgradeSuccess(`Switched to Free Explorer Plan.`);
-        fetchData();
-      } catch (err: any) {
-        alert(err.message || 'Failed to switch plan.');
-      } finally {
-        setUpgradingPlanId(null);
+      setCheckoutError('Free Explorer tier is active by default — select a paid tier to upgrade.');
+      return;
+    }
+
+    setUpgradingPlanId(plan._id);
+    try {
+      const res = await api.post('/subscriptions/checkout', {
+        planId: plan._id,
+        billingCycle,
+      });
+
+      const orderData = res.data?.data || res.data;
+      const orderId = orderData?.order_id || orderData?.orderId;
+      const amountPaise = orderData?.amountPaise || Number(orderData?.amount || 0) * 100;
+      const currency = orderData?.currency || 'INR';
+      const razorpayKey =
+        orderData?.key_id ||
+        orderData?.keyId ||
+        (import.meta as any).env?.VITE_RAZORPAY_KEY_ID;
+
+      if (!orderId || !razorpayKey) {
+        throw new Error('Failed to initialize Razorpay order details.');
       }
+
+      await openRazorpayCheckout({
+        key: razorpayKey,
+        amount: amountPaise,
+        currency,
+        name: 'EvalTech Examinations',
+        description: `${plan.name} (${billingCycle === 'yearly' ? 'Annual' : 'Monthly'})`,
+        order_id: orderId,
+        prefill: {
+          name: user?.name || '',
+          email: user?.email || '',
+          contact: user?.phone || '',
+        },
+        theme: { color: '#4F46E5' },
+        onSuccess: async (paymentResult) => {
+          try {
+            setUpgradingPlanId(plan._id);
+            await api.post('/subscriptions/verify', {
+              razorpay_order_id: paymentResult.razorpay_order_id,
+              razorpay_payment_id: paymentResult.razorpay_payment_id,
+              razorpay_signature: paymentResult.razorpay_signature,
+            });
+            setUpgradeSuccess(`Payment verified! Successfully upgraded to ${plan.name}.`);
+            await fetchData();
+          } catch (verifyErr: any) {
+            setCheckoutError(
+              verifyErr.message || 'Payment verification failed. Please contact support.'
+            );
+          } finally {
+            setUpgradingPlanId(null);
+          }
+        },
+        onDismiss: () => {
+          setUpgradingPlanId(null);
+          setCheckoutError('Payment cancelled. You closed the Razorpay checkout modal.');
+        },
+        onFailure: (failure) => {
+          setUpgradingPlanId(null);
+          const desc =
+            failure?.error?.description ||
+            failure?.error?.reason ||
+            'Payment failed at Razorpay gateway. Please try again.';
+          setCheckoutError(desc);
+        },
+      });
+    } catch (err: any) {
+      setCheckoutError(err.message || 'Failed to start Razorpay checkout.');
+      setUpgradingPlanId(null);
+    }
+  };
+
+  const handleUpiCheckout = async (plan: SubscriptionPlan) => {
+    setCheckoutError(null);
+    setUpgradeSuccess(null);
+
+    if (plan.priceMonthly === 0) {
       return;
     }
 
     // Direct UPI Checkout Order
-    setUpgradingPlanId(plan._id);
-    setUpgradeSuccess(null);
+    setUpiLoadingPlanId(plan._id);
 
     try {
       const res = await api.post('/direct-upi/create-order', {
@@ -132,9 +202,9 @@ export const StaffBilling: React.FC = () => {
       setUtrInput('');
       setIsUpiModalOpen(true);
     } catch (err: any) {
-      alert(err.message || 'Failed to initialize UPI order.');
+      setCheckoutError(err.message || 'Failed to initialize UPI order.');
     } finally {
-      setUpgradingPlanId(null);
+      setUpiLoadingPlanId(null);
     }
   };
 
@@ -202,6 +272,21 @@ export const StaffBilling: React.FC = () => {
           <button
             onClick={() => setUpgradeSuccess(null)}
             className="text-emerald-700 hover:text-emerald-900 font-bold underline text-[11px]"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {checkoutError && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center justify-between gap-3 shadow-subtle">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>{checkoutError}</span>
+          </div>
+          <button
+            onClick={() => setCheckoutError(null)}
+            className="text-rose-700 hover:text-rose-900 font-bold underline text-[11px]"
           >
             Dismiss
           </button>
@@ -528,28 +613,44 @@ export const StaffBilling: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Upgrade Action Button */}
-                <div className="p-6 pt-0">
+                {/* Upgrade Action Buttons */}
+                <div className="p-6 pt-0 space-y-2">
                   <Button
                     variant={isPro ? 'primary' : isCurrent ? 'outline' : 'secondary'}
                     className={`w-full py-2.5 ${
                       isPro ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md' : ''
                     }`}
                     size="sm"
-                    disabled={isCurrent}
+                    disabled={isCurrent || p.priceMonthly === 0}
                     isLoading={upgradingPlanId === p._id}
-                    onClick={() => handleUpgrade(p)}
+                    leftIcon={!isCurrent && p.priceMonthly > 0 ? <CreditCard className="w-3.5 h-3.5" /> : undefined}
+                    onClick={() => handleRazorpayCheckout(p)}
                   >
                     {isCurrent
                       ? 'Current Plan'
+                      : p.priceMonthly === 0
+                      ? 'Free Tier'
                       : isPass
                       ? billingCycle === 'yearly'
-                        ? 'Buy 5-Pass Pack (₹799)'
-                        : 'Buy Single Pass (₹199)'
+                        ? 'Pay with Razorpay (₹799)'
+                        : 'Pay with Razorpay (₹199)'
                       : billingCycle === 'yearly'
-                      ? `Upgrade to ${p.name} (₹${p.priceYearly.toLocaleString()}/yr)`
-                      : `Upgrade to ${p.name} (₹${p.priceMonthly.toLocaleString()}/mo)`}
+                      ? `Pay with Razorpay (₹${p.priceYearly.toLocaleString()}/yr)`
+                      : `Pay with Razorpay (₹${p.priceMonthly.toLocaleString()}/mo)`}
                   </Button>
+
+                  {!isCurrent && p.priceMonthly > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full text-[11px]"
+                      isLoading={upiLoadingPlanId === p._id}
+                      leftIcon={<QrCode className="w-3.5 h-3.5 text-indigo-brand" />}
+                      onClick={() => handleUpiCheckout(p)}
+                    >
+                      Or Pay via Direct UPI QR
+                    </Button>
+                  )}
                 </div>
               </div>
             );
