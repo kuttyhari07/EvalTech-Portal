@@ -195,7 +195,7 @@ export class DepartmentController {
       updateFields.headOfDepartmentId = data.headOfDepartmentId || null;
     }
 
-    const department = await Department.findByIdAndUpdate(id, { $set: updateFields }, { new: true });
+    const department = await Department.findByIdAndUpdate(id, { $set: updateFields }, { returnDocument: 'after' });
     if (!department) {
       sendError(res, 'Department not found.', 404);
       return;

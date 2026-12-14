@@ -110,7 +110,7 @@ export class QuestionController {
     const { id } = req.params;
     const data = req.body;
 
-    const question = await Question.findByIdAndUpdate(id, { $set: data }, { new: true });
+    const question = await Question.findByIdAndUpdate(id, { $set: data }, { returnDocument: 'after' });
     if (!question) {
       sendError(res, 'Question not found', 404);
       return;
@@ -202,7 +202,7 @@ export class QuestionController {
     const bank = await QuestionBank.findByIdAndUpdate(
       id,
       { $set: { title, description, subject, tags, isPublicWithinOrg } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!bank) {
@@ -240,7 +240,7 @@ export class QuestionController {
     const bank = await QuestionBank.findByIdAndUpdate(
       id,
       { $addToSet: { questionIds: { $each: questionIds } } },
-      { new: true }
+      { returnDocument: 'after' }
     ).populate('questionIds');
 
     if (!bank) {
@@ -262,7 +262,7 @@ export class QuestionController {
     const bank = await QuestionBank.findByIdAndUpdate(
       id,
       { $pull: { questionIds: questionId } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!bank) {

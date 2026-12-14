@@ -89,7 +89,7 @@ export class AdminController {
       return;
     }
 
-    const user = await User.findByIdAndUpdate(id, { status }, { new: true }).select('-passwordHash');
+    const user = await User.findByIdAndUpdate(id, { status }, { returnDocument: 'after' }).select('-passwordHash');
     if (!user) {
       sendError(res, 'User not found', 404);
       return;
@@ -163,7 +163,7 @@ export class AdminController {
     const setting = await PlatformSetting.findOneAndUpdate(
       { key },
       { key, value, description, category, updatedBy: req.user!.userId },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     sendSuccess(res, setting, 'Platform setting saved.');

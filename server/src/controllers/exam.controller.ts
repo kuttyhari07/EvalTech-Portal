@@ -143,7 +143,7 @@ export class ExamController {
       return;
     }
 
-    const updatedExam = await Exam.findByIdAndUpdate(id, { $set: data }, { new: true })
+    const updatedExam = await Exam.findByIdAndUpdate(id, { $set: data }, { returnDocument: 'after' })
       .populate('classIds', 'name code')
       .populate('questions.questionId');
 
@@ -263,7 +263,7 @@ export class ExamController {
 
   static async unpublishExam(req: AuthRequest, res: Response): Promise<void> {
     const { id } = req.params;
-    const exam = await Exam.findByIdAndUpdate(id, { status: EXAM_STATUS.DRAFT }, { new: true });
+    const exam = await Exam.findByIdAndUpdate(id, { status: EXAM_STATUS.DRAFT }, { returnDocument: 'after' });
     sendSuccess(res, exam, 'Exam reverted to draft mode.');
   }
 

@@ -14,7 +14,7 @@ export class SubscriptionController {
       await SubscriptionPlan.findOneAndUpdate(
         { slug: p.slug },
         { $set: p },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     }
 
@@ -175,7 +175,7 @@ export class SubscriptionController {
           isActive: data.isActive,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!plan) {

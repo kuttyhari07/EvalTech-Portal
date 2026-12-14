@@ -43,7 +43,7 @@ export class OrganizationController {
     const org = await Organization.findByIdAndUpdate(
       orgId,
       { $set: { name, address, contactPhone, logo } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     sendSuccess(res, org, 'Organization profile updated.');

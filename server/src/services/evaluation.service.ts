@@ -265,7 +265,7 @@ export class EvaluationService {
         releasedAt: isReleased ? new Date() : undefined,
         evaluatedAt: new Date(),
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     attempt.status = 'evaluated';

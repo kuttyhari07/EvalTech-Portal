@@ -262,7 +262,7 @@ export class RazorpayService {
         currentPeriodEnd: periodEnd,
         autoRenew: true,
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     payment.status = 'captured';

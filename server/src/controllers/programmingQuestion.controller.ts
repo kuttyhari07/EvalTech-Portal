@@ -375,7 +375,7 @@ export class ProgrammingQuestionController {
     const testCase = await ProgrammingTestCase.findByIdAndUpdate(
       testCaseId,
       { $set: data },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!testCase) {

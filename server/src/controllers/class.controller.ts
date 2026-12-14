@@ -197,7 +197,7 @@ export class ClassController {
     const cls = await Class.findByIdAndUpdate(
       id,
       { $set: updateFields },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('staffId', 'name email')
       .populate('assignedStaffIds', 'name email')
