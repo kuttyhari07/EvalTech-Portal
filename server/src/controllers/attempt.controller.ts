@@ -280,7 +280,6 @@ export class AttemptController {
         enableSocraticViva: Boolean(exam.enableSocraticViva),
         enableThoughtPlayback: Boolean(exam.enableThoughtPlayback),
         enableMutationTesting: Boolean(exam.enableMutationTesting),
-        enableAiCopilot: Boolean(exam.enableAiCopilot),
         enableFaceDetection: Boolean(exam.enableFaceDetection),
         enableVoiceDetection: Boolean(exam.enableVoiceDetection),
       },

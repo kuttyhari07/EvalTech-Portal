@@ -94,45 +94,6 @@ export class AIAdvancedController {
   }
 
   /**
-   * 5. AI Co-Pilot Exam Assistant (Constrained Pair Programmer)
-   */
-  static async copilotAssist(req: Request, res: Response): Promise<void> {
-    const { userPrompt, problemStatement, currentCode, language, attemptId, questionId } = req.body;
-
-    if (!userPrompt || !problemStatement) {
-      sendError(res, 'Prompt and problem statement are required', 400);
-      return;
-    }
-
-    try {
-      const assist = await AIAdvancedService.getCopilotAssist(
-        userPrompt,
-        problemStatement,
-        currentCode || '',
-        language || 'python'
-      );
-
-      // Record interaction log in attempt if available
-      if (attemptId && questionId) {
-        await ExamAttempt.findByIdAndUpdate(attemptId, {
-          $push: {
-            copilotLogs: {
-              timestamp: new Date(),
-              questionId: String(questionId),
-              prompt: userPrompt,
-              response: assist.message,
-            },
-          },
-        });
-      }
-
-      sendSuccess(res, assist);
-    } catch (err: any) {
-      sendError(res, err.message || 'Co-pilot assistant service error', 500);
-    }
-  }
-
-  /**
    * 2. Save Keystroke Snapshot for Thought Playback
    */
   static async saveKeystrokeSnapshot(req: Request, res: Response): Promise<void> {

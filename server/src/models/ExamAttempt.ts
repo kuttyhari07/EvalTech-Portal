@@ -23,13 +23,6 @@ export interface IKeystrokeSnapshot {
   codeSnippet?: string;
 }
 
-export interface ICopilotLog {
-  timestamp: Date;
-  questionId: string;
-  prompt: string;
-  response: string;
-}
-
 export interface IVivaRecord {
   question: string;
   studentResponse: string;
@@ -57,7 +50,6 @@ export interface IExamAttempt extends Document {
   clientEvents: IClientEvent[];
   programmingDrafts: IProgrammingDraft[];
   keystrokeSnapshots?: IKeystrokeSnapshot[];
-  copilotLogs?: ICopilotLog[];
   vivaRecords?: IVivaRecord[];
   submissionToken: string; // Token used to verify idempotent submission
   createdAt: Date;
@@ -116,14 +108,6 @@ const examAttemptSchema = new Schema<IExamAttempt>(
         wpm: { type: Number, default: 0 },
         pasteDetected: { type: Boolean, default: false },
         codeSnippet: { type: String },
-      },
-    ],
-    copilotLogs: [
-      {
-        timestamp: { type: Date, default: Date.now },
-        questionId: { type: String, required: true },
-        prompt: { type: String, required: true },
-        response: { type: String, required: true },
       },
     ],
     vivaRecords: [

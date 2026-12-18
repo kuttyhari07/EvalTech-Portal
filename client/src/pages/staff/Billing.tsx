@@ -594,7 +594,6 @@ export const StaffBilling: React.FC = () => {
                         feat.includes('Socratic Viva') ||
                         feat.includes('Bug Hunt') ||
                         feat.includes('Mutation') ||
-                        feat.includes('Co-Pilot') ||
                         feat.includes('Proctoring') ||
                         feat.includes('Unlimited students') ||
                         feat.includes('UNLIMITED');

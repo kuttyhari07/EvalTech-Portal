@@ -70,7 +70,6 @@ export class ExamController {
       enableSocraticViva: Boolean(data.enableSocraticViva),
       enableThoughtPlayback: Boolean(data.enableThoughtPlayback),
       enableMutationTesting: Boolean(data.enableMutationTesting),
-      enableAiCopilot: Boolean(data.enableAiCopilot),
       enableFaceDetection: Boolean(data.enableFaceDetection),
       enableVoiceDetection: Boolean(data.enableVoiceDetection),
     });

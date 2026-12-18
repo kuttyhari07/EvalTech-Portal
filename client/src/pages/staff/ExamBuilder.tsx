@@ -67,7 +67,6 @@ export const StaffExamBuilder: React.FC = () => {
   const [enableSocraticViva, setEnableSocraticViva] = useState(false);
   const [enableThoughtPlayback, setEnableThoughtPlayback] = useState(false);
   const [enableMutationTesting, setEnableMutationTesting] = useState(false);
-  const [enableAiCopilot, setEnableAiCopilot] = useState(false);
   const [enableFaceDetection, setEnableFaceDetection] = useState(false);
   const [enableVoiceDetection, setEnableVoiceDetection] = useState(false);
 
@@ -135,7 +134,6 @@ export const StaffExamBuilder: React.FC = () => {
             setEnableSocraticViva(Boolean(ex.enableSocraticViva));
             setEnableThoughtPlayback(Boolean(ex.enableThoughtPlayback));
             setEnableMutationTesting(Boolean(ex.enableMutationTesting));
-            setEnableAiCopilot(Boolean(ex.enableAiCopilot));
             setEnableFaceDetection(Boolean(ex.enableFaceDetection));
             setEnableVoiceDetection(Boolean(ex.enableVoiceDetection));
 
@@ -250,7 +248,6 @@ export const StaffExamBuilder: React.FC = () => {
         enableSocraticViva,
         enableThoughtPlayback,
         enableMutationTesting,
-        enableAiCopilot,
         enableFaceDetection,
         enableVoiceDetection,
       };
@@ -767,27 +764,6 @@ export const StaffExamBuilder: React.FC = () => {
                     type="checkbox"
                     checked={enableMutationTesting}
                     onChange={(e) => setEnableMutationTesting(e.target.checked)}
-                    className="w-4 h-4 text-indigo-brand rounded mt-0.5"
-                  />
-                </label>
-              </div>
-
-              {/* Feature 5: AI Co-Pilot Exam Mode */}
-              <div className="pt-2 border-t border-pearl-100">
-                <label className="flex items-start justify-between cursor-pointer gap-2">
-                  <div>
-                    <span className="font-semibold text-midnight-900 flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>AI Co-Pilot (Pair Programming Mode)</span>
-                    </span>
-                    <p className="text-[10px] text-midnight-500 mt-0.5">
-                      Enables a constrained senior-architect assistant inside IDE. Grades student's architectural prompting skill.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={enableAiCopilot}
-                    onChange={(e) => setEnableAiCopilot(e.target.checked)}
                     className="w-4 h-4 text-indigo-brand rounded mt-0.5"
                   />
                 </label>

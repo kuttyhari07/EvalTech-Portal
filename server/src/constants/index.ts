@@ -82,7 +82,6 @@ export const INITIAL_PLANS = [
       'UNLIMITED Thought Playback Replay Scrubbers',
       'UNLIMITED AI Face & Voice Proctoring Hours',
       'UNLIMITED Adversarial Mutation Stress Tests',
-      'UNLIMITED AI Co-Pilot Pair Programming',
       'Auto Email Result Dispatches to Students & PDF Reports',
       'Priority AI Server Queue (Instant Gemini Processing)',
       '24/7 Dedicated Support',

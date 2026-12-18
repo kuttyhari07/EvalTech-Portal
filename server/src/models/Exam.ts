@@ -46,7 +46,6 @@ export interface IExam extends Document {
   enableSocraticViva?: boolean;
   enableThoughtPlayback?: boolean;
   enableMutationTesting?: boolean;
-  enableAiCopilot?: boolean;
   enableFaceDetection?: boolean;
   enableVoiceDetection?: boolean;
   liveBroadcasts: {
@@ -112,7 +111,6 @@ const examSchema = new Schema<IExam>(
     enableSocraticViva: { type: Boolean, default: false },
     enableThoughtPlayback: { type: Boolean, default: false },
     enableMutationTesting: { type: Boolean, default: false },
-    enableAiCopilot: { type: Boolean, default: false },
     enableFaceDetection: { type: Boolean, default: false },
     enableVoiceDetection: { type: Boolean, default: false },
     liveBroadcasts: [

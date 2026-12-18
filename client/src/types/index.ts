@@ -321,7 +321,6 @@ export interface ExamItem {
   enableSocraticViva?: boolean;
   enableThoughtPlayback?: boolean;
   enableMutationTesting?: boolean;
-  enableAiCopilot?: boolean;
   enableFaceDetection?: boolean;
   enableVoiceDetection?: boolean;
   startPassword?: string;

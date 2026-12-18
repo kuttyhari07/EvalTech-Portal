@@ -11,9 +11,6 @@ router.post('/socratic-viva/evaluate', AIAdvancedController.evaluateSocraticViva
 // 4. Adversarial AI Mutation Testing
 router.post('/mutation-test', AIAdvancedController.runMutationTest);
 
-// 5. Constrained AI Co-Pilot Pair-Programming
-router.post('/copilot-assist', AIAdvancedController.copilotAssist);
-
 // 2. Keystroke Snapshots for Thought Playback
 router.post('/attempts/:attemptId/keystroke-snapshot', AIAdvancedController.saveKeystrokeSnapshot);
 router.get('/attempts/:attemptId/thought-playback', authenticate, AIAdvancedController.getThoughtPlayback);

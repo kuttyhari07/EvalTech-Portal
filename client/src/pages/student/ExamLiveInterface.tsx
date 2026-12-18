@@ -13,7 +13,6 @@ import { useAIProctor } from '../../hooks/useAIProctor';
 import { AIProctorHUD } from '../../components/proctor/AIProctorHUD';
 import { MalpracticeModal } from '../../components/proctor/MalpracticeModal';
 import { SocraticVivaModal } from '../../components/exam/SocraticVivaModal';
-import { CopilotAssistantDrawer } from '../../components/exam/CopilotAssistantDrawer';
 import {
   Clock,
   CheckCircle2,
@@ -72,7 +71,6 @@ export const StudentExamLive: React.FC = () => {
 
   // Next-Gen Feature States
   const [isVivaModalOpen, setIsVivaModalOpen] = useState(false);
-  const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [lastKeystrokeSent, setLastKeystrokeSent] = useState<number>(Date.now());
   const [mutationResultsMap, setMutationResultsMap] = useState<Record<string, any>>({});
 
@@ -905,19 +903,6 @@ export const StudentExamLive: React.FC = () => {
             <span>{timeFormatted}</span>
           </div>
 
-          {/* AI Co-Pilot Mentor Button (Staff Toggle) */}
-          {session?.exam?.enableAiCopilot && (
-            <button
-              type="button"
-              onClick={() => setIsCopilotOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md transition-all cursor-pointer"
-              title="Open AI Co-Pilot Pair-Programming Mentor"
-            >
-              <Bot className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">AI Co-Pilot</span>
-            </button>
-          )}
-
           <Button
             variant="electric"
             size="sm"
@@ -1540,19 +1525,6 @@ export const StudentExamLive: React.FC = () => {
           problemStatement={primaryCodingQ?.programmingDetails?.problemStatement || ''}
           studentCode={vivaCode}
           language={vivaLang}
-        />
-      )}
-
-      {/* 🤖 Feature 5: AI Co-Pilot Pair-Programming Assistant Drawer */}
-      {session?.exam?.enableAiCopilot && (
-        <CopilotAssistantDrawer
-          isOpen={isCopilotOpen}
-          onClose={() => setIsCopilotOpen(false)}
-          attemptId={attemptId || ''}
-          questionId={currentQ?.id || ''}
-          problemStatement={currentQ?.programmingDetails?.problemStatement || currentQ?.text || ''}
-          currentCode={currentSourceCode}
-          language={currentLang}
         />
       )}
     </div>

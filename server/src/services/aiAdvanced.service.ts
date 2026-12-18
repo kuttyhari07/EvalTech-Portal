@@ -21,12 +21,6 @@ export interface MutationTestCase {
   explanation: string;
 }
 
-export interface CopilotResponse {
-  message: string;
-  hintType: 'concept' | 'syntax_fix' | 'algorithm_direction' | 'edge_case_warning';
-  suggestedAction?: string;
-}
-
 export interface SkillDnaCategory {
   category: string;
   score: number; // 0 to 100
@@ -248,53 +242,6 @@ export class AIAdvancedService {
       return JSON.parse(clean);
     } catch {
       return null;
-    }
-  }
-
-  /**
-   * 5. Constrained AI Co-Pilot / Pair-Programming Assistant
-   */
-  static async getCopilotAssist(
-    userPrompt: string,
-    problemStatement: string,
-    currentCode: string,
-    language: string
-  ): Promise<CopilotResponse> {
-    const prompt = `
-      You are an AI Senior Software Architect acting as an exam pair-programming mentor.
-      CRITICAL RULE: Under NO circumstances should you provide the complete solution code or write the answer for the student.
-      Your role is to guide the student, explain compiler errors, suggest algorithmic patterns (e.g. "consider using two-pointers or binary search"), or point out logic pitfalls.
-
-      Problem:
-      ${problemStatement.slice(0, 500)}
-
-      Student's Current Code (${language}):
-      \`\`\`${language}
-      ${currentCode.slice(0, 1200)}
-      \`\`\`
-
-      Student's Request / Question:
-      "${userPrompt}"
-
-      Provide an insightful, concise mentor response (max 3-4 sentences) with actionable architectural guidance.
-      Respond strictly with JSON:
-      {
-        "message": "Mentor guidance text",
-        "hintType": "concept" | "syntax_fix" | "algorithm_direction" | "edge_case_warning",
-        "suggestedAction": "One sentence step student should try next"
-      }
-    `;
-
-    try {
-      const raw = await this.callGemini(prompt);
-      const clean = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
-      return JSON.parse(clean);
-    } catch {
-      return {
-        message: 'Review your loop boundary conditions and verify your data structures match the constraints.',
-        hintType: 'algorithm_direction',
-        suggestedAction: 'Trace your code with a small manual input example on paper.',
-      };
     }
   }
 
