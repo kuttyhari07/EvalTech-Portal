@@ -39,9 +39,10 @@ export interface GenerateQuestionsParams {
 export class AIQuestionService {
   /**
    * Generates a structured set of questions using LLM API or fallback algorithm.
+   * Supports large counts via automatic batching (up to 100 questions).
    */
   static async generateQuestions(params: GenerateQuestionsParams): Promise<IGeneratedQuestionItem[]> {
-    const count = Math.min(Math.max(1, params.count || 5), 20); // Clamp 1..20
+    const count = Math.min(Math.max(1, params.count || 5), 100);
     const difficulty = params.difficulty || 'medium';
     const marks = params.marksPerQuestion || 2;
     const types = params.questionTypes && params.questionTypes.length > 0 ? params.questionTypes : ['mcq', 'true_false'];
@@ -50,30 +51,50 @@ export class AIQuestionService {
     let tokensUsed = 0;
     let isSuccess = true;
     let errorMessage: string | undefined;
+    const BATCH_SIZE = 10;
 
     try {
-      // Check if external Gemini / OpenAI key is available
-      if (config.GEMINI_API_KEY) {
-        questions = await this.callGeminiAPI(params, count, difficulty, marks, types);
-      } else if (config.OPENAI_API_KEY) {
-        questions = await this.callOpenAIAPI(params, count, difficulty, marks, types);
-      } else {
-        // High quality simulated domain question generator
-        questions = this.generateFallbackQuestions(params, count, difficulty, marks, types);
+      while (questions.length < count) {
+        const batchCount = Math.min(BATCH_SIZE, count - questions.length);
+        const existingTexts = questions.map((q) => q.text).slice(-20);
+
+        let batch: IGeneratedQuestionItem[] = [];
+        if (config.GEMINI_API_KEY) {
+          batch = await this.callGeminiAPI(params, batchCount, difficulty, marks, types, existingTexts);
+        } else if (config.OPENAI_API_KEY) {
+          batch = await this.callOpenAIAPI(params, batchCount, difficulty, marks, types, existingTexts);
+        } else {
+          batch = this.generateFallbackQuestions(params, batchCount, difficulty, marks, types, questions.length);
+        }
+
+        const validatedBatch = batch.map((q) => GeneratedQuestionItemSchema.parse(q));
+        if (validatedBatch.length === 0) {
+          throw new Error('Empty batch returned from AI');
+        }
+        questions.push(...validatedBatch);
       }
 
-      // Strict validation through Zod
-      questions = questions.map((q) => GeneratedQuestionItemSchema.parse(q));
-      tokensUsed = count * 150;
+      questions = questions.slice(0, count);
+      tokensUsed = questions.length * 150;
     } catch (err: any) {
       isSuccess = false;
       errorMessage = err.message;
       console.error('[AIService] Generation error:', err.message);
-      // Fallback generator ensures user experience is never blocked
-      questions = this.generateFallbackQuestions(params, count, difficulty, marks, types);
-      questions = questions.map((q) => GeneratedQuestionItemSchema.parse(q));
+      // Top up remaining questions with fallback so exact requested count is returned
+      const remaining = count - questions.length;
+      if (remaining > 0) {
+        const fallback = this.generateFallbackQuestions(
+          params,
+          remaining,
+          difficulty,
+          marks,
+          types,
+          questions.length
+        ).map((q) => GeneratedQuestionItemSchema.parse(q));
+        questions.push(...fallback);
+      }
+      questions = questions.slice(0, count);
     } finally {
-      // Record usage log
       await AIUsageLog.create({
         userId: params.userId,
         organizationId: params.organizationId,
@@ -94,7 +115,8 @@ export class AIQuestionService {
     count: number,
     difficulty: string,
     marks: number,
-    types: string[]
+    types: string[],
+    excludeTexts: string[] = []
   ): Promise<IGeneratedQuestionItem[]> {
     const candidateModels = [
       'gemini-3.5-flash-lite',
@@ -104,15 +126,20 @@ export class AIQuestionService {
       config.GEMINI_MODEL || 'gemini-3.5-flash',
     ];
 
+    const avoidClause =
+      excludeTexts.length > 0
+        ? `\nDo NOT repeat or paraphrase any of these already-generated questions:\n- ${excludeTexts.join('\n- ')}\n`
+        : '';
+
     const prompt = `
-      You are an expert exam question author. Generate ${count} high quality examination questions for:
+      You are an expert exam question author. Generate exactly ${count} high quality examination questions for:
       Subject: ${params.subject}
       Topic: ${params.topic}
       Difficulty: ${difficulty}
       Permitted Types: ${types.join(', ')}
       Marks per question: ${marks}
-
-      Respond strictly with a JSON array adhering to this schema:
+      ${avoidClause}
+      Respond strictly with a JSON array of ${count} items adhering to this schema:
       [
         {
           "subject": "${params.subject}",
@@ -166,8 +193,11 @@ export class AIQuestionService {
     count: number,
     difficulty: string,
     marks: number,
-    types: string[]
+    types: string[],
+    excludeTexts: string[] = []
   ): Promise<IGeneratedQuestionItem[]> {
+    const avoidClause =
+      excludeTexts.length > 0 ? ` Avoid repeating these questions: ${excludeTexts.join(' | ')}` : '';
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -183,7 +213,7 @@ export class AIQuestionService {
           },
           {
             role: 'user',
-            content: `Generate ${count} questions for subject "${params.subject}", topic "${params.topic}", difficulty "${difficulty}". Types: ${types.join(',')}. Marks: ${marks}.`,
+            content: `Generate ${count} questions for subject "${params.subject}", topic "${params.topic}", difficulty "${difficulty}". Types: ${types.join(',')}. Marks: ${marks}.${avoidClause}`,
           },
         ],
         response_format: { type: 'json_object' },
@@ -207,7 +237,8 @@ export class AIQuestionService {
     count: number,
     difficulty: 'easy' | 'medium' | 'hard',
     marks: number,
-    types: string[]
+    types: string[],
+    startIndex = 0
   ): IGeneratedQuestionItem[] {
     const questions: IGeneratedQuestionItem[] = [];
     const sampleTopics = [
@@ -262,13 +293,14 @@ export class AIQuestionService {
     ];
 
     for (let i = 0; i < count; i++) {
-      const template = sampleTopics[i % sampleTopics.length];
+      const qIdx = startIndex + i;
+      const template = sampleTopics[qIdx % sampleTopics.length];
       questions.push({
         subject: params.subject,
         topic: params.topic,
         difficulty,
         type: template.type,
-        text: `Q${i + 1}: ${template.text}`,
+        text: `Q${qIdx + 1}: ${template.text}`,
         options: template.options,
         correctAnswers: template.correct,
         explanation: template.exp,
@@ -391,7 +423,165 @@ export class AIQuestionService {
   }
 
   /**
+   * Shared helper: invoke Gemini candidate models and return parsed JSON object/array, or null if unavailable.
+   */
+  private static async callGeminiJSON(parts: any[]): Promise<any | null> {
+    if (!config.GEMINI_API_KEY) return null;
+
+    const candidateModels = [
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-flash-lite-latest',
+      'gemini-flash-latest',
+      config.GEMINI_MODEL || 'gemini-3.5-flash',
+    ];
+
+    for (const model of candidateModels) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${config.GEMINI_API_KEY}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] }),
+        });
+
+        if (!res.ok) {
+          const errData: any = await res.json().catch(() => ({}));
+          console.warn(`[AIService] Model ${model} returned ${res.status}: ${errData?.error?.message || res.statusText}`);
+          continue;
+        }
+
+        const data: any = await res.json();
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) continue;
+
+        let cleanJson = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const firstBrace = cleanJson.indexOf('{');
+        const firstBracket = cleanJson.indexOf('[');
+        const startIdx =
+          firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket)
+            ? firstBrace
+            : firstBracket;
+        const lastIdx =
+          startIdx === firstBrace ? cleanJson.lastIndexOf('}') : cleanJson.lastIndexOf(']');
+        if (startIdx !== -1 && lastIdx !== -1 && lastIdx >= startIdx) {
+          cleanJson = cleanJson.substring(startIdx, lastIdx + 1);
+        }
+
+        return JSON.parse(cleanJson);
+      } catch (err: any) {
+        console.warn(`[AIService] Model ${model} failed:`, err.message);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Generates an exact number of distinct Coding/Programming problems (batched for large counts).
+   */
+  static async generateProgrammingBatch(params: {
+    userId: string;
+    organizationId?: string;
+    subject: string;
+    topic: string;
+    difficulty?: 'easy' | 'medium' | 'hard' | 'mixed';
+    count: number;
+    docParts?: any[];
+  }): Promise<any[]> {
+    const targetCount = Math.min(Math.max(0, params.count), 50);
+    if (targetCount === 0) return [];
+
+    const difficulty = params.difficulty || 'medium';
+    const collected: any[] = [];
+    const BATCH_SIZE = 4;
+
+    while (collected.length < targetCount) {
+      const batchSize = Math.min(BATCH_SIZE, targetCount - collected.length);
+      const usedTitles = collected.map((q) => q.title).filter(Boolean).slice(-20);
+      const avoidClause =
+        usedTitles.length > 0
+          ? `\nDo NOT repeat or duplicate these already-generated problem titles:\n- ${usedTitles.join('\n- ')}\n`
+          : '';
+
+      const prompt = `
+        You are an expert computer science professor and competitive programming problem setter.
+        Generate exactly ${batchSize} distinct, high-quality coding challenges for:
+        Subject: ${params.subject}
+        Topic: ${params.topic}
+        Difficulty: ${difficulty}
+        ${avoidClause}
+        Respond STRICTLY with a single valid JSON object (no markdown fences):
+        {
+          "questions": [
+            {
+              "type": "programming",
+              "title": "Problem Title",
+              "problemStatement": "Clear and detailed problem description",
+              "inputFormat": "Input format specification",
+              "outputFormat": "Output format specification",
+              "constraints": "e.g. 1 <= N <= 10^5",
+              "difficulty": "easy" | "medium" | "hard",
+              "sampleInput": "Sample standard input",
+              "sampleExpectedOutput": "Sample standard output",
+              "sampleExplanation": "Detailed explanation of sample case",
+              "defaultMarks": 10,
+              "timeLimitSeconds": 2,
+              "memoryLimitMb": 256,
+              "starterCode": {
+                "python": "import sys\\n\\ndef main():\\n    pass\\n\\nif __name__ == '__main__':\\n    main()\\n",
+                "java": "import java.util.*;\\n\\npublic class Main {\\n    public static void main(String[] args) {\\n    }\\n}\\n",
+                "cpp": "#include <iostream>\\nusing namespace std;\\n\\nint main() {\\n    return 0;\\n}\\n",
+                "c": "#include <stdio.h>\\n\\nint main() {\\n    return 0;\\n}\\n"
+              },
+              "testCases": [
+                { "input": "Sample input", "expectedOutput": "Expected output", "isHidden": false, "isSample": true, "weight": 5, "description": "Sample test case" },
+                { "input": "Hidden input", "expectedOutput": "Hidden output", "isHidden": true, "isSample": false, "weight": 5, "description": "Hidden test case" }
+              ]
+            }
+          ]
+        }
+      `;
+
+      const parts = params.docParts ? [...params.docParts, { text: prompt }] : [{ text: prompt }];
+      const parsed = await this.callGeminiJSON(parts);
+      const batchItems = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.questions)
+        ? parsed.questions
+        : [];
+
+      if (batchItems.length === 0) {
+        break;
+      }
+
+      for (const item of batchItems) {
+        collected.push({ ...item, type: 'programming' });
+      }
+    }
+
+    // Pad with varied fallback programming challenges if AI returned fewer or was unavailable
+    const fbDifficulty = difficulty === 'mixed' ? 'medium' : difficulty;
+    while (collected.length < targetCount) {
+      const idx = collected.length + 1;
+      const fb = this.generateFallbackProgrammingQuestion(
+        params.subject,
+        `${params.topic} (Set ${idx})`,
+        fbDifficulty
+      );
+      collected.push({
+        ...fb,
+        type: 'programming',
+        difficulty: fbDifficulty,
+      });
+    }
+
+    return collected.slice(0, targetCount);
+  }
+
+  /**
    * Generates a structured Question Bank directly from an uploaded Document (PDF, Word DOCX, TXT, CSV, MD) or raw text.
+   * Supports exact custom counts for both MCQ and Coding questions via automatic batching.
    */
   static async generateFromDocument(params: {
     userId: string;
@@ -403,6 +593,8 @@ export class AIQuestionService {
     bankTitle?: string;
     subject?: string;
     count?: number;
+    mcqCount?: number;
+    codingCount?: number;
     questionTypes?: 'all' | 'mcq' | 'programming';
     difficulty?: 'easy' | 'medium' | 'hard' | 'mixed';
   }): Promise<{
@@ -411,9 +603,28 @@ export class AIQuestionService {
     suggestedDescription: string;
     questions: any[];
   }> {
-    const count = Math.min(Math.max(1, params.count || 5), 25);
     const difficulty = params.difficulty || 'mixed';
     const questionTypes = params.questionTypes || 'all';
+
+    let targetMcqCount: number;
+    let targetCodingCount: number;
+
+    if (params.mcqCount !== undefined || params.codingCount !== undefined) {
+      targetMcqCount = Math.min(Math.max(0, params.mcqCount ?? 0), 100);
+      targetCodingCount = Math.min(Math.max(0, params.codingCount ?? 0), 50);
+    } else {
+      const total = Math.min(Math.max(1, params.count || 5), 100);
+      if (questionTypes === 'mcq') {
+        targetMcqCount = total;
+        targetCodingCount = 0;
+      } else if (questionTypes === 'programming') {
+        targetMcqCount = 0;
+        targetCodingCount = Math.min(total, 50);
+      } else {
+        targetCodingCount = Math.min(Math.max(1, Math.floor(total / 5)), 50);
+        targetMcqCount = Math.max(0, total - targetCodingCount);
+      }
+    }
 
     let isPdf = false;
     let extractedText = params.textContent || '';
@@ -431,7 +642,6 @@ export class AIQuestionService {
         name.endsWith('.docx')
       ) {
         try {
-          // Extract text from DOCX using mammoth
           // eslint-disable-next-line @typescript-eslint/no-var-requires
           const mammoth = require('mammoth');
           const buffer = Buffer.from(params.fileBase64, 'base64');
@@ -441,7 +651,6 @@ export class AIQuestionService {
           console.warn('[AIService] Failed to parse docx via mammoth:', err.message);
         }
       } else {
-        // Plain text, markdown, csv, or json
         try {
           const buffer = Buffer.from(params.fileBase64, 'base64');
           extractedText = buffer.toString('utf-8');
@@ -451,205 +660,144 @@ export class AIQuestionService {
       }
     }
 
-    const candidateModels = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.5-flash',
-      'gemini-flash-lite-latest',
-      'gemini-flash-latest',
-      config.GEMINI_MODEL || 'gemini-3.5-flash',
-    ];
+    const docName = (params.fileName || 'Document').replace(/\.[^/.]+$/, '');
+    let suggestedBankTitle = params.bankTitle || `${docName} Question Bank`;
+    let suggestedSubject = params.subject || 'Core Curriculum';
+    let suggestedDescription = `Generated from ${params.fileName || 'uploaded document'}.`;
 
-    const promptText = `
-      You are an expert university professor, curriculum designer, and examination creator.
-      Analyze the provided document (exam paper, textbook chapter, lecture notes, syllabus, or coding problem set) and generate a comprehensive Question Bank.
-
-      Target Specifications:
-      - Number of questions: ${count}
-      - Question Types: ${questionTypes} (Options: 'all', 'mcq', 'programming').
-        * If 'all': Generate a well-balanced mixture of MCQs and 1-2 coding problems (if the subject is computer science, programming, or mathematics).
-        * If 'mcq': Generate strictly multiple-choice questions with 4 options (A, B, C, D), correct answer, and explanation.
-        * If 'programming': Generate coding challenges with problem statement, input/output specifications, constraints, sample cases, starter code in python/java/cpp/c, and test cases.
-      - Difficulty: ${difficulty} (Options: 'easy', 'medium', 'hard', 'mixed').
-      - Desired Subject: ${params.subject ? params.subject : 'Auto-detect from document'}
-      - Desired Bank Title: ${params.bankTitle ? params.bankTitle : 'Auto-detect from document content or title'}
-
-      Respond STRICTLY with a single valid JSON object adhering to this schema (do NOT include markdown code blocks or text outside JSON):
-      {
-        "suggestedBankTitle": "Concise, descriptive title for this Question Bank",
-        "suggestedSubject": "Academic subject name (e.g. Computer Science, Physics, Mathematics, English)",
-        "suggestedDescription": "Brief 1-2 sentence description of topics covered in this Question Bank",
-        "questions": [
-          // For MCQ questions:
+    const buildDocParts = (promptText: string): any[] => {
+      if (isPdf && params.fileBase64) {
+        return [
           {
-            "type": "mcq",
-            "text": "Clear question text",
-            "difficulty": "easy" | "medium" | "hard",
-            "options": [
-              { "id": "A", "text": "Option A text" },
-              { "id": "B", "text": "Option B text" },
-              { "id": "C", "text": "Option C text" },
-              { "id": "D", "text": "Option D text" }
-            ],
-            "correctAnswers": ["A"],
-            "explanation": "Detailed explanation of the correct answer",
-            "defaultMarks": 1
-          },
-          // For Programming questions (if applicable or requested):
-          {
-            "type": "programming",
-            "title": "Problem Title",
-            "problemStatement": "Clear and detailed problem description",
-            "inputFormat": "Input format specification",
-            "outputFormat": "Output format specification",
-            "constraints": "e.g. 1 <= N <= 10^5",
-            "difficulty": "easy" | "medium" | "hard",
-            "sampleInput": "Sample standard input",
-            "sampleExpectedOutput": "Sample standard output",
-            "sampleExplanation": "Detailed explanation of sample case",
-            "defaultMarks": 10,
-            "timeLimitSeconds": 2,
-            "memoryLimitMb": 256,
-            "starterCode": {
-              "python": "import sys\\n\\ndef main():\\n    pass\\n\\nif __name__ == '__main__':\\n    main()\\n",
-              "java": "import java.util.*;\\n\\npublic class Main {\\n    public static void main(String[] args) {\\n    }\\n}\\n",
-              "cpp": "#include <iostream>\\nusing namespace std;\\n\\nint main() {\\n    return 0;\\n}\\n",
-              "c": "#include <stdio.h>\\n\\nint main() {\\n    return 0;\\n}\\n"
+            inlineData: {
+              mimeType: 'application/pdf',
+              data: params.fileBase64,
             },
-            "testCases": [
-              { "input": "Sample input", "expectedOutput": "Expected output", "isHidden": false, "isSample": true, "weight": 5, "description": "Sample test case" },
-              { "input": "Hidden input", "expectedOutput": "Hidden output", "isHidden": true, "isSample": false, "weight": 5, "description": "Hidden test case" }
-            ]
-          }
-        ]
+          },
+          { text: promptText },
+        ];
       }
-    `;
+      const docSnippet = extractedText.slice(0, 60000);
+      return [{ text: `${promptText}\n\nDOCUMENT CONTENT:\n${docSnippet}` }];
+    };
 
-    // Attempt Gemini call
-    if (config.GEMINI_API_KEY) {
-      for (const model of candidateModels) {
-        try {
-          const parts: any[] = [];
+    const mcqQuestions: any[] = [];
+    const MCQ_BATCH_SIZE = 10;
 
-          if (isPdf && params.fileBase64) {
-            // Native PDF document comprehension via inlineData
-            parts.push({
-              inlineData: {
-                mimeType: 'application/pdf',
-                data: params.fileBase64,
-              },
-            });
-            parts.push({ text: promptText });
-          } else {
-            // Text or extracted document text
-            const docSnippet = extractedText.slice(0, 60000); // up to 60k characters
-            parts.push({
-              text: `${promptText}\n\nDOCUMENT CONTENT:\n${docSnippet}`,
-            });
-          }
+    // 1. Generate exact requested MCQs in batches
+    while (mcqQuestions.length < targetMcqCount) {
+      const batchSize = Math.min(MCQ_BATCH_SIZE, targetMcqCount - mcqQuestions.length);
+      const excludeTexts = mcqQuestions.map((q) => q.text).filter(Boolean).slice(-25);
+      const avoidClause =
+        excludeTexts.length > 0
+          ? `\nDo NOT repeat or paraphrase any of these already-generated questions:\n- ${excludeTexts.join('\n- ')}\n`
+          : '';
 
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${config.GEMINI_API_KEY}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts }] }),
-          });
-
-          if (!res.ok) {
-            const errData: any = await res.json().catch(() => ({}));
-            console.warn(`[AIService] Model ${model} returned ${res.status}: ${errData?.error?.message || res.statusText}`);
-            continue;
-          }
-
-          const data: any = await res.json();
-          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!rawText) continue;
-
-          // Strip markdown code fences if present
-          let cleanJson = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-          const firstBrace = cleanJson.indexOf('{');
-          const lastBrace = cleanJson.lastIndexOf('}');
-          if (firstBrace !== -1 && lastBrace !== -1) {
-            cleanJson = cleanJson.substring(firstBrace, lastBrace + 1);
-          }
-
-          const parsed = JSON.parse(cleanJson);
-
-          // Log AI usage
-          await AIUsageLog.create({
-            userId: params.userId,
-            organizationId: params.organizationId,
-            prompt: `Generate Question Bank from document: ${params.fileName || 'Pasted Content'}`,
-            action: 'generate_from_document',
-            questionCountGenerated: Array.isArray(parsed.questions) ? parsed.questions.length : 0,
-            tokensUsed: 600,
-            success: true,
-          }).catch(() => {});
-
-          return {
-            suggestedBankTitle: parsed.suggestedBankTitle || params.bankTitle || 'Imported Question Bank',
-            suggestedSubject: parsed.suggestedSubject || params.subject || 'General Knowledge',
-            suggestedDescription:
-              parsed.suggestedDescription ||
-              `Extracted from ${params.fileName || 'document'} on ${new Date().toLocaleDateString()}`,
-            questions: Array.isArray(parsed.questions) ? parsed.questions : [],
-          };
-        } catch (err: any) {
-          console.warn(`[AIService] Model ${model} failed in generateFromDocument:`, err.message);
+      const mcqPrompt = `
+        You are an expert university professor and examination creator.
+        Analyze the provided document and generate strictly ${batchSize} multiple-choice (MCQ) questions.
+        Difficulty: ${difficulty} (Options: 'easy', 'medium', 'hard', 'mixed').
+        Desired Subject: ${params.subject ? params.subject : 'Auto-detect from document'}
+        Desired Bank Title: ${params.bankTitle ? params.bankTitle : 'Auto-detect from document content or title'}
+        ${avoidClause}
+        Respond STRICTLY with a single valid JSON object (no markdown code blocks):
+        {
+          "suggestedBankTitle": "Concise, descriptive title for this Question Bank",
+          "suggestedSubject": "Academic subject name",
+          "suggestedDescription": "Brief 1-2 sentence description",
+          "questions": [
+            {
+              "type": "mcq",
+              "text": "Clear question text",
+              "difficulty": "easy" | "medium" | "hard",
+              "options": [
+                { "id": "A", "text": "Option A text" },
+                { "id": "B", "text": "Option B text" },
+                { "id": "C", "text": "Option C text" },
+                { "id": "D", "text": "Option D text" }
+              ],
+              "correctAnswers": ["A"],
+              "explanation": "Detailed explanation of the correct answer",
+              "defaultMarks": 1
+            }
+          ]
         }
+      `;
+
+      const parsed = await this.callGeminiJSON(buildDocParts(mcqPrompt));
+      if (!parsed) break;
+
+      if (mcqQuestions.length === 0) {
+        if (!params.bankTitle && parsed.suggestedBankTitle) suggestedBankTitle = parsed.suggestedBankTitle;
+        if (!params.subject && parsed.suggestedSubject) suggestedSubject = parsed.suggestedSubject;
+        if (parsed.suggestedDescription) suggestedDescription = parsed.suggestedDescription;
+      }
+
+      const items = Array.isArray(parsed.questions) ? parsed.questions : [];
+      if (items.length === 0) break;
+
+      for (const q of items) {
+        mcqQuestions.push({ ...q, type: q.type === 'programming' ? 'mcq' : q.type || 'mcq' });
       }
     }
 
-    // Fallback if AI service fails or is unconfigured
-    const docName = (params.fileName || 'Document').replace(/\.[^/.]+$/, '');
-    const fallbackTitle = params.bankTitle || `${docName} Question Bank`;
-    const fallbackSubject = params.subject || 'Core Curriculum';
+    // Pad remaining MCQs via fallback if AI unavailable or returned fewer
+    if (mcqQuestions.length < targetMcqCount) {
+      const remaining = targetMcqCount - mcqQuestions.length;
+      const fbDifficulty = difficulty === 'mixed' ? 'medium' : difficulty;
+      const fallbackMcqs = this.generateFallbackQuestions(
+        {
+          userId: params.userId,
+          organizationId: params.organizationId,
+          subject: suggestedSubject,
+          topic: suggestedBankTitle,
+        },
+        remaining,
+        fbDifficulty,
+        1,
+        ['mcq'],
+        mcqQuestions.length
+      );
+      mcqQuestions.push(...fallbackMcqs);
+    }
+
+    // 2. Generate exact requested Coding questions in batches
+    const docBaseParts = isPdf && params.fileBase64
+      ? [{ inlineData: { mimeType: 'application/pdf', data: params.fileBase64 } }]
+      : extractedText
+      ? [{ text: `REFERENCE DOCUMENT CONTENT:\n${extractedText.slice(0, 60000)}` }]
+      : undefined;
+
+    const codingQuestions = await this.generateProgrammingBatch({
+      userId: params.userId,
+      organizationId: params.organizationId,
+      subject: suggestedSubject,
+      topic: suggestedBankTitle,
+      difficulty,
+      count: targetCodingCount,
+      docParts: docBaseParts,
+    });
+
+    const combinedQuestions = [
+      ...mcqQuestions.slice(0, targetMcqCount),
+      ...codingQuestions.slice(0, targetCodingCount),
+    ];
+
+    await AIUsageLog.create({
+      userId: params.userId,
+      organizationId: params.organizationId,
+      prompt: `Generate Question Bank (${targetMcqCount} MCQs, ${targetCodingCount} Coding) from: ${params.fileName || 'Pasted Content'}`,
+      action: 'generate_from_document',
+      questionCountGenerated: combinedQuestions.length,
+      tokensUsed: combinedQuestions.length * 150,
+      success: true,
+    }).catch(() => {});
 
     return {
-      suggestedBankTitle: fallbackTitle,
-      suggestedSubject: fallbackSubject,
-      suggestedDescription: `Generated from ${params.fileName || 'uploaded document'}.`,
-      questions: [
-        {
-          type: 'mcq',
-          text: `Based on the provided ${docName}, what is the fundamental core concept discussed?`,
-          difficulty: 'medium',
-          options: [
-            { id: 'A', text: 'Core architectural foundation and primary operational principles' },
-            { id: 'B', text: 'Secondary configuration parameters and optional features' },
-            { id: 'C', text: 'Deprecated legacy behavior and obsolete specifications' },
-            { id: 'D', text: 'Unrelated external dependency management' },
-          ],
-          correctAnswers: ['A'],
-          explanation: 'The primary concept establishes the foundational architecture and key principles discussed throughout the material.',
-          defaultMarks: 1,
-        },
-        {
-          type: 'mcq',
-          text: `Which methodology is emphasized for optimal implementation in ${fallbackSubject}?`,
-          difficulty: 'medium',
-          options: [
-            { id: 'A', text: 'Modular decoupling with strict validation' },
-            { id: 'B', text: 'Monolithic centralization without test coverage' },
-            { id: 'C', text: 'Unchecked state mutations across concurrency boundaries' },
-            { id: 'D', text: 'Skipping edge-case verification during production rollout' },
-          ],
-          correctAnswers: ['A'],
-          explanation: 'Decoupled and thoroughly validated components provide reliability, testability, and maintainability.',
-          defaultMarks: 1,
-        },
-        {
-          type: 'mcq',
-          text: `True or False: The principles outlined in ${fallbackTitle} require systematic evaluation and continuous verification.`,
-          difficulty: 'easy',
-          options: [
-            { id: 'A', text: 'True' },
-            { id: 'B', text: 'False' },
-          ],
-          correctAnswers: ['A'],
-          explanation: 'Systematic evaluation ensures compliance with core performance benchmarks and requirements.',
-          defaultMarks: 1,
-        },
-      ],
+      suggestedBankTitle,
+      suggestedSubject,
+      suggestedDescription,
+      questions: combinedQuestions,
     };
   }
 

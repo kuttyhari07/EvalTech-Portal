@@ -88,11 +88,12 @@ export const StaffQuestionBank: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // AI MCQ Generator Modal
+  // AI Question Generator Modal
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [aiTopic, setAiTopic] = useState('');
   const [aiSubject, setAiSubject] = useState('');
-  const [aiCount, setAiCount] = useState(3);
+  const [aiMcqCount, setAiMcqCount] = useState(5);
+  const [aiCodingCount, setAiCodingCount] = useState(0);
   const [aiDifficulty, setAiDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiGeneratedItems, setAiGeneratedItems] = useState<any[]>([]);
@@ -108,8 +109,8 @@ export const StaffQuestionBank: React.FC = () => {
   const [docBankTitle, setDocBankTitle] = useState<string>('');
   const [docSubject, setDocSubject] = useState<string>('');
   const [docDescription, setDocDescription] = useState<string>('');
-  const [docCount, setDocCount] = useState<number>(5);
-  const [docQuestionTypes, setDocQuestionTypes] = useState<'all' | 'mcq' | 'programming'>('all');
+  const [docMcqCount, setDocMcqCount] = useState<number>(5);
+  const [docCodingCount, setDocCodingCount] = useState<number>(2);
   const [docDifficulty, setDocDifficulty] = useState<'mixed' | 'easy' | 'medium' | 'hard'>('mixed');
   const [docStep, setDocStep] = useState<'upload' | 'review'>('upload');
   const [docAnalyzing, setDocAnalyzing] = useState<boolean>(false);
@@ -299,10 +300,18 @@ export const StaffQuestionBank: React.FC = () => {
     }
   };
 
-  // Generate AI MCQs
+  // Generate AI MCQs & Coding Questions
   const handleGenerateAI = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    const mcqNum = Math.max(0, Number(aiMcqCount) || 0);
+    const codingNum = Math.max(0, Number(aiCodingCount) || 0);
+    if (mcqNum + codingNum < 1) {
+      setFormError('Please specify at least 1 MCQ or Coding question to generate.');
+      return;
+    }
+
     setAiGenerating(true);
 
     try {
@@ -310,13 +319,15 @@ export const StaffQuestionBank: React.FC = () => {
         subject: aiSubject,
         topic: aiTopic,
         difficulty: aiDifficulty,
-        count: Number(aiCount),
+        mcqCount: mcqNum,
+        codingCount: codingNum,
+        count: mcqNum + codingNum,
       });
 
       setAiGeneratedItems(res.data?.data || []);
       setAiReviewStep('review');
     } catch (err: any) {
-      setFormError(err.message || 'AI generation failed.');
+      setFormError(err.response?.data?.message || err.message || 'AI generation failed.');
     } finally {
       setAiGenerating(false);
     }
@@ -386,8 +397,8 @@ export const StaffQuestionBank: React.FC = () => {
     setDocBankTitle('');
     setDocSubject('');
     setDocDescription('');
-    setDocCount(5);
-    setDocQuestionTypes('all');
+    setDocMcqCount(5);
+    setDocCodingCount(2);
     setDocDifficulty('mixed');
     setDocStep('upload');
     setDocAnalyzing(false);
@@ -466,6 +477,16 @@ export const StaffQuestionBank: React.FC = () => {
       return;
     }
 
+    const mcqNum = Math.max(0, Number(docMcqCount) || 0);
+    const codingNum = Math.max(0, Number(docCodingCount) || 0);
+    if (mcqNum + codingNum < 1) {
+      setDocError('Please enter at least 1 MCQ or Coding question to generate.');
+      return;
+    }
+
+    const resolvedType =
+      mcqNum > 0 && codingNum > 0 ? 'all' : codingNum > 0 ? 'programming' : 'mcq';
+
     setDocAnalyzing(true);
     try {
       const res = await api.post('/ai/generate-from-document', {
@@ -475,8 +496,10 @@ export const StaffQuestionBank: React.FC = () => {
         textContent: docUploadMode === 'text' ? pastedText : undefined,
         bankTitle: docBankTitle.trim() || undefined,
         subject: docSubject.trim() || undefined,
-        count: docCount,
-        questionTypes: docQuestionTypes,
+        mcqCount: mcqNum,
+        codingCount: codingNum,
+        count: mcqNum + codingNum,
+        questionTypes: resolvedType,
         difficulty: docDifficulty,
       });
 
@@ -824,7 +847,7 @@ export const StaffQuestionBank: React.FC = () => {
                 onClick={openAiMcqModal}
                 className="border-indigo-400/40 text-indigo-100 hover:bg-white/10"
               >
-                AI Generate MCQs
+                AI Generate Questions
               </Button>
               <Button
                 variant="outline"
@@ -1499,11 +1522,11 @@ export const StaffQuestionBank: React.FC = () => {
         </form>
       </Modal>
 
-      {/* MODAL 4: AI MCQ GENERATOR */}
+      {/* MODAL 4: AI QUESTION GENERATOR (MCQs & CODING) */}
       <Modal
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
-        title={activeBank ? `AI MCQ Generator - ${activeBank.title}` : 'AI Question Authoring Assistant'}
+        title={activeBank ? `AI Question Generator - ${activeBank.title}` : 'AI Question Authoring Assistant'}
         size={aiReviewStep === 'review' ? 'xl' : 'md'}
       >
         {aiReviewStep === 'prompt' ? (
@@ -1511,9 +1534,16 @@ export const StaffQuestionBank: React.FC = () => {
             <div className="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-xs text-indigo-brand font-medium flex items-start gap-2">
               <Bot className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                Enter your subject syllabus or learning objective. Gemini AI generates structured, schema-validated questions for your review.
+                Enter your subject, topic, and how many MCQ and Coding questions you want. Gemini AI generates structured questions for your review.
               </span>
             </div>
+
+            {formError && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
 
             <Input
               label="Subject / Course"
@@ -1531,30 +1561,45 @@ export const StaffQuestionBank: React.FC = () => {
               onChange={(e) => setAiTopic(e.target.value)}
             />
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700 mb-1">
-                  Target Difficulty
-                </label>
-                <select
-                  value={aiDifficulty}
-                  onChange={(e) => setAiDifficulty(e.target.value as any)}
-                  className="w-full rounded-lg border border-pearl-300 bg-white px-3 py-2 text-xs text-midnight-900"
-                >
-                  <option value="easy">Easy (Definitions & Concepts)</option>
-                  <option value="medium">Medium (Application & Analysis)</option>
-                  <option value="hard">Hard (Synthesis & Edge Cases)</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700 mb-1">
+                Target Difficulty
+              </label>
+              <select
+                value={aiDifficulty}
+                onChange={(e) => setAiDifficulty(e.target.value as any)}
+                className="w-full rounded-lg border border-pearl-300 bg-white px-3 py-2 text-xs text-midnight-900"
+              >
+                <option value="easy">Easy (Definitions & Concepts)</option>
+                <option value="medium">Medium (Application & Analysis)</option>
+                <option value="hard">Hard (Synthesis & Edge Cases)</option>
+              </select>
+            </div>
 
+            <div className="grid grid-cols-2 gap-4">
               <Input
-                label="Number of Questions (1-10)"
+                label="MCQ Questions (0-100)"
                 type="number"
-                min={1}
-                max={10}
-                value={aiCount}
-                onChange={(e) => setAiCount(Number(e.target.value))}
+                min={0}
+                max={100}
+                value={aiMcqCount}
+                onChange={(e) => setAiMcqCount(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
               />
+              <Input
+                label="Coding Questions (0-50)"
+                type="number"
+                min={0}
+                max={50}
+                value={aiCodingCount}
+                onChange={(e) => setAiCodingCount(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
+              />
+            </div>
+
+            <div className="text-[11px] font-semibold text-indigo-brand bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2 flex items-center justify-between">
+              <span>Total Questions to Generate:</span>
+              <span>
+                {aiMcqCount + aiCodingCount} ({aiMcqCount} MCQs + {aiCodingCount} Coding)
+              </span>
             </div>
 
             <div className="flex justify-end gap-3 pt-3">
@@ -1584,41 +1629,61 @@ export const StaffQuestionBank: React.FC = () => {
             </div>
 
             <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-2">
-              {aiGeneratedItems.map((q, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-pearl-200 bg-pearl-50/50 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-indigo-brand">
-                      Question {idx + 1} ({q.type})
-                    </span>
-                    <Badge variant="purple" className="text-[10px]">
-                      {q.difficulty}
-                    </Badge>
-                  </div>
-                  <p className="text-xs font-bold text-midnight-900">{q.text}</p>
-                  {q.options && q.options.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
-                      {q.options.map((opt: any) => {
-                        const isCorrect = q.correctAnswers.includes(opt.id);
-                        return (
-                          <div
-                            key={opt.id}
-                            className={`p-2 rounded border ${
-                              isCorrect
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold'
-                                : 'bg-white border-pearl-200'
-                            }`}
-                          >
-                            {opt.text} {isCorrect && '✓'}
-                          </div>
-                        );
-                      })}
+              {aiGeneratedItems.map((q, idx) => {
+                const isProg = q.type === 'programming';
+                return (
+                  <div key={idx} className="p-4 rounded-xl border border-pearl-200 bg-pearl-50/50 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-indigo-brand">
+                        Question {idx + 1} ({isProg ? 'Coding Problem' : q.type})
+                      </span>
+                      <Badge variant="purple" className="text-[10px]">
+                        {q.difficulty}
+                      </Badge>
                     </div>
-                  )}
-                  {q.explanation && (
-                    <p className="text-[10px] text-midnight-600 italic">Why: {q.explanation}</p>
-                  )}
-                </div>
-              ))}
+                    {isProg ? (
+                      <div className="space-y-1.5 text-xs">
+                        <p className="font-bold text-midnight-900 flex items-center gap-1.5">
+                          <Code2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>{q.title}</span>
+                        </p>
+                        <p className="text-midnight-700 whitespace-pre-line">{q.problemStatement}</p>
+                        {Array.isArray(q.testCases) && (
+                          <p className="text-[10px] text-midnight-500 font-semibold">
+                            Test Cases included: {q.testCases.length} • Default Marks: {q.defaultMarks || 10}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-xs font-bold text-midnight-900">{q.text}</p>
+                        {q.options && q.options.length > 0 && (
+                          <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                            {q.options.map((opt: any) => {
+                              const isCorrect = q.correctAnswers?.includes(opt.id);
+                              return (
+                                <div
+                                  key={opt.id}
+                                  className={`p-2 rounded border ${
+                                    isCorrect
+                                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-bold'
+                                      : 'bg-white border-pearl-200'
+                                  }`}
+                                >
+                                  {opt.text} {isCorrect && '✓'}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {q.explanation && (
+                          <p className="text-[10px] text-midnight-600 italic">Why: {q.explanation}</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-pearl-200">
@@ -1797,37 +1862,27 @@ export const StaffQuestionBank: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700 mb-1">
-                  Questions to Generate
-                </label>
-                <select
-                  value={docCount}
-                  onChange={(e) => setDocCount(Number(e.target.value))}
-                  className="w-full rounded-lg border border-pearl-300 bg-white px-3 py-2 text-xs text-midnight-900 focus:border-indigo-brand focus:outline-none"
-                >
-                  <option value={3}>3 Questions (Quick)</option>
-                  <option value={5}>5 Questions (Standard)</option>
-                  <option value={10}>10 Questions (Comprehensive)</option>
-                  <option value={15}>15 Questions (Full Exam)</option>
-                  <option value={20}>20 Questions (Deep Bank)</option>
-                </select>
-              </div>
+              <Input
+                label="MCQ Questions (0-100)"
+                type="number"
+                min={0}
+                max={100}
+                value={docMcqCount}
+                onChange={(e) =>
+                  setDocMcqCount(Math.max(0, Math.min(100, Number(e.target.value) || 0)))
+                }
+              />
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700 mb-1">
-                  Question Types
-                </label>
-                <select
-                  value={docQuestionTypes}
-                  onChange={(e) => setDocQuestionTypes(e.target.value as any)}
-                  className="w-full rounded-lg border border-pearl-300 bg-white px-3 py-2 text-xs text-midnight-900 focus:border-indigo-brand focus:outline-none"
-                >
-                  <option value="all">Mixed (MCQs & Coding)</option>
-                  <option value="mcq">MCQs Only</option>
-                  <option value="programming">Coding Problems Only</option>
-                </select>
-              </div>
+              <Input
+                label="Coding Questions (0-50)"
+                type="number"
+                min={0}
+                max={50}
+                value={docCodingCount}
+                onChange={(e) =>
+                  setDocCodingCount(Math.max(0, Math.min(50, Number(e.target.value) || 0)))
+                }
+              />
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700 mb-1">
@@ -1844,6 +1899,13 @@ export const StaffQuestionBank: React.FC = () => {
                   <option value="hard">Hard (Advanced)</option>
                 </select>
               </div>
+            </div>
+
+            <div className="text-[11px] font-semibold text-indigo-brand bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2 flex items-center justify-between">
+              <span>Total Questions to Generate:</span>
+              <span>
+                {docMcqCount + docCodingCount} Questions ({docMcqCount} MCQs + {docCodingCount} Coding)
+              </span>
             </div>
 
             <div className="flex justify-end gap-3 pt-3 border-t border-pearl-200">

@@ -10,7 +10,9 @@ const generateSchema = z.object({
   subject: z.string().min(1, 'Subject is required'),
   topic: z.string().min(1, 'Topic is required'),
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
-  count: z.number().min(1).max(20).default(5),
+  count: z.number().int().min(1).max(100).optional(),
+  mcqCount: z.number().int().min(0).max(100).optional(),
+  codingCount: z.number().int().min(0).max(50).optional(),
   questionTypes: z.array(z.string()).optional(),
   marksPerQuestion: z.number().min(1).default(1),
   language: z.string().default('English'),
@@ -29,7 +31,9 @@ const generateFromDocSchema = z.object({
   textContent: z.string().optional(),
   bankTitle: z.string().optional(),
   subject: z.string().optional(),
-  count: z.number().min(1).max(25).default(5),
+  count: z.number().int().min(1).max(100).optional(),
+  mcqCount: z.number().int().min(0).max(100).optional(),
+  codingCount: z.number().int().min(0).max(50).optional(),
   questionTypes: z.enum(['all', 'mcq', 'programming']).default('all'),
   difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).default('mixed'),
 });
@@ -44,21 +48,134 @@ const createBankWithQuestionsSchema = z.object({
 });
 
 export class AIController {
+  /**
+   * Shared helper to persist a programming question along with its ProgrammingQuestion and ProgrammingTestCase records.
+   */
+  private static async persistProgrammingQuestion(params: {
+    q: any;
+    subject: string;
+    topicFallback: string;
+    difficulty: DifficultyLevel;
+    userId: string;
+    organizationId?: string;
+    questionBankId?: string;
+  }) {
+    const { q, subject, topicFallback, difficulty, userId, organizationId, questionBankId } = params;
+
+    const baseQ = await Question.create({
+      subject,
+      topic: q.topic || topicFallback,
+      difficulty,
+      type: 'programming',
+      title: q.title || 'Coding Problem',
+      text: q.problemStatement || q.title || 'Solve the coding problem',
+      defaultMarks: Number(q.defaultMarks) || 10,
+      negativeMarks: 0,
+      tags: Array.isArray(q.tags) ? q.tags : [],
+      options: [],
+      correctAnswers: [],
+      creatorId: userId,
+      organizationId,
+      questionBankId: questionBankId || undefined,
+      approvalStatus: 'approved',
+      isApproved: true,
+      aiGenerated: true,
+    });
+
+    const progDoc = await ProgrammingQuestion.create({
+      questionId: baseQ._id,
+      creatorId: userId,
+      organizationId,
+      title: q.title || 'Coding Problem',
+      problemStatement: q.problemStatement || q.title || '',
+      problemDescriptionMarkdown: q.problemDescriptionMarkdown || q.problemStatement || '',
+      inputFormat: q.inputFormat || '',
+      outputFormat: q.outputFormat || '',
+      constraints: q.constraints || '',
+      difficulty,
+      topic: q.topic || topicFallback,
+      tags: Array.isArray(q.tags) ? q.tags : [],
+      supportedLanguages: ['python', 'java', 'cpp', 'c'],
+      starterCode: typeof q.starterCode === 'object' && q.starterCode !== null ? q.starterCode : {},
+      sampleInput: q.sampleInput || '',
+      sampleExpectedOutput: q.sampleExpectedOutput || '',
+      sampleExplanation: q.sampleExplanation || '',
+      defaultMarks: Number(q.defaultMarks) || 10,
+      timeLimitSeconds: Number(q.timeLimitSeconds) || 2,
+      memoryLimitMb: Number(q.memoryLimitMb) || 256,
+      allowedAttempts: 10,
+      scoringPolicy: 'weighted',
+      status: 'published',
+    });
+
+    if (Array.isArray(q.testCases) && q.testCases.length > 0) {
+      const testCaseDocs = q.testCases.map((tc: any, idx: number) => ({
+        questionId: baseQ._id,
+        programmingQuestionId: progDoc._id,
+        input: String(tc.input ?? ''),
+        expectedOutput: String(tc.expectedOutput ?? ''),
+        isHidden: !!tc.isHidden,
+        isSample: !!tc.isSample,
+        weight: Number(tc.weight) || 1,
+        description: tc.description || `Test case ${idx + 1}`,
+        isEnabled: true,
+        order: idx,
+      }));
+      await ProgrammingTestCase.insertMany(testCaseDocs);
+    }
+
+    baseQ.programmingQuestionId = progDoc._id as any;
+    await baseQ.save();
+    return baseQ;
+  }
+
   static async generateQuestions(req: AuthRequest, res: Response): Promise<void> {
     const data = generateSchema.parse(req.body);
     const userId = req.user!.userId;
     const orgId = req.user?.organizationId;
 
-    const questions = await AIQuestionService.generateQuestions({
-      userId,
-      organizationId: orgId,
-      ...data,
-    });
+    const hasSplitCounts = data.mcqCount !== undefined || data.codingCount !== undefined;
+    const targetMcqCount = hasSplitCounts ? data.mcqCount ?? 0 : data.count ?? 5;
+    const targetCodingCount = hasSplitCounts ? data.codingCount ?? 0 : 0;
+
+    if (targetMcqCount + targetCodingCount < 1) {
+      sendError(res, 'Please request at least 1 MCQ or Coding question.', 400);
+      return;
+    }
+
+    const mcqItems =
+      targetMcqCount > 0
+        ? await AIQuestionService.generateQuestions({
+            userId,
+            organizationId: orgId,
+            subject: data.subject,
+            topic: data.topic,
+            difficulty: data.difficulty,
+            count: targetMcqCount,
+            questionTypes: data.questionTypes,
+            marksPerQuestion: data.marksPerQuestion,
+            language: data.language,
+          })
+        : [];
+
+    const codingItems =
+      targetCodingCount > 0
+        ? await AIQuestionService.generateProgrammingBatch({
+            userId,
+            organizationId: orgId,
+            subject: data.subject,
+            topic: data.topic,
+            difficulty: data.difficulty,
+            count: targetCodingCount,
+          })
+        : [];
+
+    const questions = [...mcqItems, ...codingItems];
 
     sendSuccess(
       res,
       questions,
-      `Generated ${questions.length} questions. Please review before saving to your question bank.`
+      `Generated ${questions.length} questions (${mcqItems.length} MCQs, ${codingItems.length} Coding). Please review before saving to your question bank.`
     );
   }
 
@@ -88,17 +205,34 @@ export class AIController {
 
     const savedDocs = [];
     for (const q of questions) {
-      const validated = GeneratedQuestionItemSchema.parse(q);
-      const doc = await Question.create({
-        ...validated,
-        creatorId: userId,
-        organizationId: orgId,
-        questionBankId: questionBankId || undefined,
-        isApproved: true,
-        approvalStatus: 'approved',
-        aiGenerated: true,
-      });
-      savedDocs.push(doc);
+      if (q.type === 'programming') {
+        const rawDiff = String(q.difficulty || 'medium').toLowerCase();
+        const difficulty: DifficultyLevel = (
+          ['easy', 'medium', 'hard'].includes(rawDiff) ? rawDiff : 'medium'
+        ) as DifficultyLevel;
+        const baseQ = await AIController.persistProgrammingQuestion({
+          q,
+          subject: q.subject || 'Computer Science',
+          topicFallback: q.topic || 'Programming',
+          difficulty,
+          userId,
+          organizationId: orgId,
+          questionBankId: questionBankId || undefined,
+        });
+        savedDocs.push(baseQ);
+      } else {
+        const validated = GeneratedQuestionItemSchema.parse(q);
+        const doc = await Question.create({
+          ...validated,
+          creatorId: userId,
+          organizationId: orgId,
+          questionBankId: questionBankId || undefined,
+          isApproved: true,
+          approvalStatus: 'approved',
+          aiGenerated: true,
+        });
+        savedDocs.push(doc);
+      }
     }
 
     if (questionBankId && savedDocs.length > 0) {
@@ -122,6 +256,14 @@ export class AIController {
 
     if (!data.fileBase64 && !data.textContent) {
       sendError(res, 'Please provide an uploaded file or text content to generate questions.', 400);
+      return;
+    }
+
+    if (
+      (data.mcqCount !== undefined || data.codingCount !== undefined) &&
+      (data.mcqCount ?? 0) + (data.codingCount ?? 0) < 1
+    ) {
+      sendError(res, 'Please request at least 1 MCQ or Coding question.', 400);
       return;
     }
 
@@ -177,73 +319,15 @@ export class AIController {
         ) as DifficultyLevel;
 
         if (q.type === 'programming') {
-          // Create base Question entry
-          const baseQ = await Question.create({
+          const baseQ = await AIController.persistProgrammingQuestion({
+            q,
             subject: data.subject,
-            topic: q.topic || data.bankTitle,
+            topicFallback: data.bankTitle,
             difficulty,
-            type: 'programming',
-            title: q.title || 'Coding Problem',
-            text: q.problemStatement || q.title || 'Solve the coding problem',
-            defaultMarks: Number(q.defaultMarks) || 10,
-            negativeMarks: 0,
-            tags: Array.isArray(q.tags) ? q.tags : [],
-            options: [],
-            correctAnswers: [],
-            creatorId: userId,
+            userId,
             organizationId: orgId,
-            questionBankId: bank._id,
-            approvalStatus: 'approved',
-            isApproved: true,
-            aiGenerated: true,
+            questionBankId: bank._id.toString(),
           });
-
-          // Create detailed ProgrammingQuestion document
-          const progDoc = await ProgrammingQuestion.create({
-            questionId: baseQ._id,
-            creatorId: userId,
-            organizationId: orgId,
-            title: q.title || 'Coding Problem',
-            problemStatement: q.problemStatement || q.title || '',
-            problemDescriptionMarkdown: q.problemDescriptionMarkdown || q.problemStatement || '',
-            inputFormat: q.inputFormat || '',
-            outputFormat: q.outputFormat || '',
-            constraints: q.constraints || '',
-            difficulty,
-            topic: q.topic || data.bankTitle,
-            tags: Array.isArray(q.tags) ? q.tags : [],
-            supportedLanguages: ['python', 'java', 'cpp', 'c'],
-            starterCode: typeof q.starterCode === 'object' && q.starterCode !== null ? q.starterCode : {},
-            sampleInput: q.sampleInput || '',
-            sampleExpectedOutput: q.sampleExpectedOutput || '',
-            sampleExplanation: q.sampleExplanation || '',
-            defaultMarks: Number(q.defaultMarks) || 10,
-            timeLimitSeconds: Number(q.timeLimitSeconds) || 2,
-            memoryLimitMb: Number(q.memoryLimitMb) || 256,
-            allowedAttempts: 10,
-            scoringPolicy: 'weighted',
-            status: 'published',
-          });
-
-          // Insert test cases if provided
-          if (Array.isArray(q.testCases) && q.testCases.length > 0) {
-            const testCaseDocs = q.testCases.map((tc: any, idx: number) => ({
-              questionId: baseQ._id,
-              programmingQuestionId: progDoc._id,
-              input: String(tc.input ?? ''),
-              expectedOutput: String(tc.expectedOutput ?? ''),
-              isHidden: !!tc.isHidden,
-              isSample: !!tc.isSample,
-              weight: Number(tc.weight) || 1,
-              description: tc.description || `Test case ${idx + 1}`,
-              isEnabled: true,
-              order: idx,
-            }));
-            await ProgrammingTestCase.insertMany(testCaseDocs);
-          }
-
-          baseQ.programmingQuestionId = progDoc._id as any;
-          await baseQ.save();
 
           savedQuestionIds.push(baseQ._id);
           savedDocs.push(baseQ);
