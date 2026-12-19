@@ -41,6 +41,9 @@ import { optionalAuthenticate } from './middleware/auth';
 
 const app = express();
 
+// Trust first reverse proxy (Render / Vercel / Nginx) so req.ip uses real client IP
+app.set('trust proxy', 1);
+
 // Security & Parsing Middleware
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
