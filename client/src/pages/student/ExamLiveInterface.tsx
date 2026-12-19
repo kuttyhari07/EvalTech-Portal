@@ -97,6 +97,14 @@ export const StudentExamLive: React.FC = () => {
   // Feature 4: Question Statement Copy & Right-Click prevention alert
   const [copyAlert, setCopyAlert] = useState<string | null>(null);
 
+  // Fullscreen Monitoring state
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
+  );
+  const wasFullscreenRef = useRef<boolean>(
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
+  );
+
   const attemptId = sessionStorage.getItem('evaltech_attempt_id');
   const submissionToken = sessionStorage.getItem('evaltech_submission_token');
 
@@ -277,6 +285,38 @@ export const StudentExamLive: React.FC = () => {
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [attemptId, submissionToken, triggerManualViolation]);
 
+  // Fullscreen Monitoring tracker
+  const enterFullscreen = async () => {
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Ignored if browser denies without direct user gesture
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const currentlyFs = Boolean(document.fullscreenElement);
+      setIsFullscreen(currentlyFs);
+
+      if (currentlyFs) {
+        wasFullscreenRef.current = true;
+      } else if (wasFullscreenRef.current && attemptId && submissionToken) {
+        setTamperWarning('Warning: Fullscreen mode exited. Please return to fullscreen immediately.');
+        triggerManualViolation(
+          'fullscreen_exit',
+          'Fullscreen Mode Exited',
+          'Candidate exited fullscreen examination mode during active session.'
+        );
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, [attemptId, submissionToken, triggerManualViolation]);
+
   // Dynamic screen watermark time refresher (every 30 seconds)
   useEffect(() => {
     const wmInterval = setInterval(() => {
@@ -284,6 +324,47 @@ export const StudentExamLive: React.FC = () => {
     }, 30000);
     return () => clearInterval(wmInterval);
   }, []);
+
+  // Periodic 30-second backup auto-save heartbeat (in addition to instant/debounced saves)
+  useEffect(() => {
+    if (!attemptId || !submissionToken || !session) return;
+
+    const autoSaveInterval = setInterval(() => {
+      if (!navigator.onLine) return;
+
+      if (offlineQueue.length > 0) {
+        flushOfflineQueue();
+        return;
+      }
+
+      const currentQ = session.questions?.[currentIndex];
+      if (!currentQ) return;
+
+      if (currentQ.type === 'programming' || currentQ.type === 'debugging') {
+        const lang = selectedLanguage[currentQ.id] || 'python';
+        const code = codeDrafts[currentQ.id]?.[lang];
+        if (code !== undefined) {
+          api
+            .post(`/code-executions/attempts/${attemptId}/draft-code`, {
+              submissionToken,
+              questionId: currentQ.id,
+              language: lang,
+              sourceCode: code,
+            })
+            .then(() => {
+              setLastDraftSavedTime(
+                new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+              );
+            })
+            .catch(() => {});
+        }
+      } else if (answers[currentQ.id] !== undefined) {
+        persistAnswer(currentQ.id, answers[currentQ.id], Boolean(reviews[currentQ.id]));
+      }
+    }, 30000);
+
+    return () => clearInterval(autoSaveInterval);
+  }, [attemptId, submissionToken, session, currentIndex, answers, reviews, codeDrafts, selectedLanguage, offlineQueue.length]);
 
   // Report SEB client environment telemetry on mount
   useEffect(() => {
@@ -797,6 +878,25 @@ export const StudentExamLive: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {/* Fullscreen Enforcement Banner */}
+      {!isFullscreen && (
+        <div className="bg-indigo-950 text-white px-4 py-2 text-xs flex items-center justify-between shadow-md z-50 border-b border-indigo-700">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              <strong>Fullscreen Monitoring Active:</strong> Please remain in fullscreen mode throughout the examination.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={enterFullscreen}
+            className="px-3 py-1 bg-indigo-brand hover:bg-indigo-600 text-white rounded text-[11px] font-bold transition-colors shrink-0"
+          >
+            Enter Fullscreen
+          </button>
+        </div>
+      )}
 
       {/* Offline Wi-Fi Drop Alert Banner */}
       {isOffline && (

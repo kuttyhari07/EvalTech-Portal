@@ -71,6 +71,7 @@ export class ResultController {
     }
 
     studentAnswer.marksAwarded = Number(marksAwarded);
+    studentAnswer.teacherMarksAwarded = Number(marksAwarded);
     studentAnswer.teacherFeedback = feedback;
     studentAnswer.isEvaluated = true;
     await studentAnswer.save();
@@ -105,6 +106,218 @@ export class ResultController {
     });
 
     sendSuccess(res, { isReleased }, isReleased ? 'All results released to students!' : 'Results hidden.');
+  }
+
+  /**
+   * AI grades a single descriptive (short_answer / long_answer) response using model answer & rubric
+   */
+  static async aiGradeDescriptiveQuestion(req: AuthRequest, res: Response): Promise<void> {
+    const { attemptId, questionId } = req.params;
+    const { customRubric } = req.body || {};
+
+    const studentAnswer = await StudentAnswer.findOne({ attemptId, questionId });
+    if (!studentAnswer) {
+      sendError(res, 'Student answer document not found.', 404);
+      return;
+    }
+
+    const question = await Question.findById(questionId);
+    if (!question) {
+      sendError(res, 'Question not found.', 404);
+      return;
+    }
+
+    const exam = await Exam.findById(studentAnswer.examId);
+    const examQ = exam?.questions?.find((q) => q.questionId.toString() === questionId.toString());
+    const maxMarks = examQ?.marks || question.defaultMarks || 5;
+
+    const modelAnswer = Array.isArray(question.correctAnswers)
+      ? question.correctAnswers.join(' ')
+      : '';
+    const rubric = customRubric || question.explanation || '';
+
+    const aiGrade = await AIAdvancedService.gradeDescriptiveAnswer({
+      questionText: question.text,
+      modelAnswer,
+      rubric,
+      studentAnswer: String(studentAnswer.answerValue ?? ''),
+      maxMarks,
+    });
+
+    studentAnswer.aiMarksAwarded = aiGrade.marksAwarded;
+    studentAnswer.aiFeedback = aiGrade.feedback;
+    studentAnswer.aiGradedAt = new Date();
+
+    // If teacher hasn't manually graded yet, apply AI grade as active score
+    if (studentAnswer.teacherMarksAwarded === undefined) {
+      studentAnswer.marksAwarded = aiGrade.marksAwarded;
+      studentAnswer.teacherFeedback = `[AI Rubric Grade] ${aiGrade.feedback}`;
+      studentAnswer.isEvaluated = true;
+    }
+
+    await studentAnswer.save();
+    const updatedResult = await EvaluationService.evaluateAttempt(attemptId);
+
+    sendSuccess(
+      res,
+      {
+        aiGrade,
+        studentAnswer,
+        result: updatedResult,
+      },
+      `AI graded response: ${aiGrade.marksAwarded} / ${maxMarks} marks.`
+    );
+  }
+
+  /**
+   * Bulk AI-grade all descriptive (short_answer / long_answer) answers in an exam
+   */
+  static async aiGradeExamDescriptive(req: AuthRequest, res: Response): Promise<void> {
+    const { examId } = req.params;
+
+    const exam = await Exam.findById(examId);
+    if (!exam) {
+      sendError(res, 'Exam not found.', 404);
+      return;
+    }
+
+    const qIds = exam.questions.map((q) => q.questionId);
+    const questions = await Question.find({
+      _id: { $in: qIds },
+      type: { $in: ['short_answer', 'long_answer'] },
+    });
+
+    if (questions.length === 0) {
+      sendSuccess(res, { gradedCount: 0 }, 'No descriptive questions found in this exam.');
+      return;
+    }
+
+    const questionMap = new Map<string, any>();
+    for (const q of questions) {
+      questionMap.set(q._id.toString(), q);
+    }
+
+    const answers = await StudentAnswer.find({
+      examId,
+      questionId: { $in: questions.map((q) => q._id) },
+    });
+
+    const affectedAttemptIds = new Set<string>();
+    let gradedCount = 0;
+
+    for (const ans of answers) {
+      const q = questionMap.get(ans.questionId.toString());
+      if (!q) continue;
+
+      const examQ = exam.questions.find((item) => item.questionId.toString() === q._id.toString());
+      const maxMarks = examQ?.marks || q.defaultMarks || 5;
+
+      const aiGrade = await AIAdvancedService.gradeDescriptiveAnswer({
+        questionText: q.text,
+        modelAnswer: Array.isArray(q.correctAnswers) ? q.correctAnswers.join(' ') : '',
+        rubric: q.explanation || '',
+        studentAnswer: String(ans.answerValue ?? ''),
+        maxMarks,
+      });
+
+      ans.aiMarksAwarded = aiGrade.marksAwarded;
+      ans.aiFeedback = aiGrade.feedback;
+      ans.aiGradedAt = new Date();
+
+      if (ans.teacherMarksAwarded === undefined) {
+        ans.marksAwarded = aiGrade.marksAwarded;
+        ans.teacherFeedback = `[AI Rubric Grade] ${aiGrade.feedback}`;
+        ans.isEvaluated = true;
+      }
+
+      await ans.save();
+      affectedAttemptIds.add(ans.attemptId.toString());
+      gradedCount++;
+    }
+
+    for (const attId of affectedAttemptIds) {
+      await EvaluationService.evaluateAttempt(attId);
+    }
+
+    sendSuccess(
+      res,
+      { gradedCount, attemptsUpdated: affectedAttemptIds.size },
+      `AI graded ${gradedCount} descriptive answers across ${affectedAttemptIds.size} submission(s).`
+    );
+  }
+
+  /**
+   * Compare AI marks vs Teacher marks for an exam's descriptive answers
+   */
+  static async getAiVsTeacherComparison(req: AuthRequest, res: Response): Promise<void> {
+    const { examId } = req.params;
+
+    const answers = await StudentAnswer.find({
+      examId,
+      aiMarksAwarded: { $ne: null },
+      teacherMarksAwarded: { $ne: null },
+    }).populate('questionId', 'text defaultMarks');
+
+    const exam = await Exam.findById(examId);
+
+    const rows = answers.map((ans: any, idx: number) => {
+      const q = ans.questionId;
+      const examQ = exam?.questions?.find((item) => item.questionId.toString() === q?._id?.toString());
+      const maxMarks = examQ?.marks || q?.defaultMarks || 5;
+      const teacherMarks = Number(ans.teacherMarksAwarded ?? 0);
+      const aiMarks = Number(ans.aiMarksAwarded ?? 0);
+      const difference = Number(Math.abs(aiMarks - teacherMarks).toFixed(2));
+      return {
+        id: ans._id.toString(),
+        index: idx + 1,
+        questionText: q?.text || 'Descriptive Question',
+        studentAnswer: String(ans.answerValue ?? ''),
+        maxMarks,
+        teacherMarks,
+        aiMarks,
+        difference,
+        withinOneMark: difference <= 1,
+        feedback: ans.aiFeedback || '',
+      };
+    });
+
+    const totalCompared = rows.length;
+    const withinOneMarkCount = rows.filter((r) => r.withinOneMark).length;
+    const withinOneMarkPercentage =
+      totalCompared > 0 ? Number(((withinOneMarkCount / totalCompared) * 100).toFixed(1)) : 0;
+    const meanAbsoluteError =
+      totalCompared > 0
+        ? Number((rows.reduce((sum, r) => sum + r.difference, 0) / totalCompared).toFixed(2))
+        : 0;
+
+    sendSuccess(res, {
+      totalCompared,
+      withinOneMarkCount,
+      withinOneMarkPercentage,
+      meetsTarget80Percent: totalCompared > 0 && withinOneMarkPercentage >= 80,
+      meanAbsoluteError,
+      items: rows,
+    });
+  }
+
+  /**
+   * Run 50-answer AI vs Teacher calibration benchmark (custom payload or built-in 50-answer validation set)
+   */
+  static async runAiBenchmarkComparison(req: AuthRequest, res: Response): Promise<void> {
+    const { answers, useRemoteAI = false } = req.body || {};
+
+    const dataset =
+      Array.isArray(answers) && answers.length > 0
+        ? answers.slice(0, 100)
+        : AIAdvancedService.generateSample50BenchmarkDataset();
+
+    const report = await AIAdvancedService.evaluateBenchmarkDataset(dataset, Boolean(useRemoteAI));
+
+    sendSuccess(
+      res,
+      report,
+      `Compared ${report.totalCompared} answers: ${report.withinOneMarkPercentage}% within ±1 mark.`
+    );
   }
 
   static async emailResultsToStudents(req: AuthRequest, res: Response): Promise<void> {

@@ -11,6 +11,10 @@ export interface IStudentAnswer extends Document {
   isEvaluated: boolean;
   marksAwarded: number;
   teacherFeedback?: string;
+  aiMarksAwarded?: number;
+  aiFeedback?: string;
+  aiGradedAt?: Date;
+  teacherMarksAwarded?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +31,10 @@ const studentAnswerSchema = new Schema<IStudentAnswer>(
     isEvaluated: { type: Boolean, default: false },
     marksAwarded: { type: Number, default: 0 },
     teacherFeedback: { type: String },
+    aiMarksAwarded: { type: Number },
+    aiFeedback: { type: String },
+    aiGradedAt: { type: Date },
+    teacherMarksAwarded: { type: Number },
   },
   { timestamps: true }
 );

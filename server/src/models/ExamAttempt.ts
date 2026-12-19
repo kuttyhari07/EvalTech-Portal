@@ -30,6 +30,13 @@ export interface IVivaRecord {
   feedback: string;
 }
 
+export interface IWebcamSnapshot {
+  timestamp: Date;
+  imageData: string;
+  faceCount?: number;
+  faceStatus?: string;
+}
+
 export interface IExamAttempt extends Document {
   examId: mongoose.Types.ObjectId;
   studentId?: mongoose.Types.ObjectId;
@@ -51,6 +58,7 @@ export interface IExamAttempt extends Document {
   programmingDrafts: IProgrammingDraft[];
   keystrokeSnapshots?: IKeystrokeSnapshot[];
   vivaRecords?: IVivaRecord[];
+  webcamSnapshots?: IWebcamSnapshot[];
   submissionToken: string; // Token used to verify idempotent submission
   createdAt: Date;
   updatedAt: Date;
@@ -116,6 +124,14 @@ const examAttemptSchema = new Schema<IExamAttempt>(
         studentResponse: { type: String, required: true },
         score: { type: Number, default: 0 },
         feedback: { type: String },
+      },
+    ],
+    webcamSnapshots: [
+      {
+        timestamp: { type: Date, default: Date.now },
+        imageData: { type: String, required: true },
+        faceCount: { type: Number },
+        faceStatus: { type: String },
       },
     ],
     submissionToken: { type: String, required: true, unique: true, index: true },

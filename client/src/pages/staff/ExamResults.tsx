@@ -59,7 +59,18 @@ export const StaffExamResults: React.FC = () => {
   const [gradingQuestionId, setGradingQuestionId] = useState<string>('');
   const [gradingMarks, setGradingMarks] = useState<number>(0);
   const [gradingFeedback, setGradingFeedback] = useState<string>('');
+  const [draftMarksMap, setDraftMarksMap] = useState<Record<string, number>>({});
+  const [draftFeedbackMap, setDraftFeedbackMap] = useState<Record<string, string>>({});
   const [savingGrade, setSavingGrade] = useState(false);
+  const [aiGradingQId, setAiGradingQId] = useState<string | null>(null);
+  const [isBulkAiGrading, setIsBulkAiGrading] = useState(false);
+
+  // AI vs Teacher Marks Calibration (50-Answer Benchmark) Modal
+  const [isComparisonOpen, setIsComparisonOpen] = useState(false);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonData, setComparisonData] = useState<any>(null);
+  const [benchmarkCustomJson, setBenchmarkCustomJson] = useState('');
+  const [showCustomJsonInput, setShowCustomJsonInput] = useState(false);
 
   // Thought Playback Telemetry Modal
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
@@ -154,23 +165,103 @@ export const StaffExamResults: React.FC = () => {
     }
   };
 
-  const handleSaveGrade = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeGradingResult || !gradingQuestionId) return;
+  const handleSaveGradeForQuestion = async (questionId: string, defaultMarks: number, defaultFeedback = '') => {
+    if (!activeGradingResult) return;
+    const marksToSave =
+      draftMarksMap[questionId] !== undefined ? draftMarksMap[questionId] : defaultMarks;
+    const feedbackToSave =
+      draftFeedbackMap[questionId] !== undefined ? draftFeedbackMap[questionId] : defaultFeedback;
 
+    setGradingQuestionId(questionId);
     setSavingGrade(true);
     try {
-      await api.post(`/results/grade/${activeGradingResult.attemptId}/${gradingQuestionId}`, {
-        marksAwarded: gradingMarks,
-        feedback: gradingFeedback,
+      await api.post(`/results/grade/${activeGradingResult.attemptId}/${questionId}`, {
+        marksAwarded: marksToSave,
+        feedback: feedbackToSave,
       });
-
-      setActiveGradingResult(null);
+      setActionSuccess('Teacher grade saved & result recalculated!');
+      setTimeout(() => setActionSuccess(null), 3000);
       fetchResults(selectedExamId);
+      setActiveGradingResult(null);
     } catch (err: any) {
       alert(err.message);
     } finally {
       setSavingGrade(false);
+    }
+  };
+
+  const handleAiGradeQuestion = async (questionId: string) => {
+    if (!activeGradingResult) return;
+    setAiGradingQId(questionId);
+    try {
+      const res = await api.post(
+        `/results/ai-grade/${activeGradingResult.attemptId}/${questionId}`
+      );
+      const aiGrade = res.data?.data?.aiGrade;
+      if (aiGrade) {
+        setDraftMarksMap((prev) => ({ ...prev, [questionId]: aiGrade.marksAwarded }));
+        setDraftFeedbackMap((prev) => ({ ...prev, [questionId]: aiGrade.feedback }));
+      }
+      setActionSuccess(res.data?.message || 'AI rubric grade applied!');
+      setTimeout(() => setActionSuccess(null), 3000);
+      fetchResults(selectedExamId);
+    } catch (err: any) {
+      alert(err.message || 'AI grading failed.');
+    } finally {
+      setAiGradingQId(null);
+    }
+  };
+
+  const handleBulkAiGradeDescriptive = async () => {
+    if (!selectedExamId) return;
+    setIsBulkAiGrading(true);
+    try {
+      const res = await api.post(`/results/exam/${selectedExamId}/ai-grade-descriptive`);
+      setActionSuccess(res.data?.message || 'AI descriptive grading completed.');
+      setTimeout(() => setActionSuccess(null), 4000);
+      fetchResults(selectedExamId);
+    } catch (err: any) {
+      alert(err.message || 'Bulk AI descriptive grading failed.');
+    } finally {
+      setIsBulkAiGrading(false);
+    }
+  };
+
+  const handleOpenAiComparison = async () => {
+    setIsComparisonOpen(true);
+    if (!selectedExamId) return;
+    setComparisonLoading(true);
+    try {
+      const res = await api.get(`/results/exam/${selectedExamId}/ai-comparison`);
+      setComparisonData(res.data?.data || null);
+    } catch {
+      setComparisonData(null);
+    } finally {
+      setComparisonLoading(false);
+    }
+  };
+
+  const handleRun50Benchmark = async () => {
+    setComparisonLoading(true);
+    try {
+      let customAnswers: any[] | undefined = undefined;
+      if (showCustomJsonInput && benchmarkCustomJson.trim()) {
+        const parsed = JSON.parse(benchmarkCustomJson);
+        if (!Array.isArray(parsed)) {
+          throw new Error('Custom benchmark JSON must be an array of answer objects.');
+        }
+        customAnswers = parsed;
+      }
+
+      const res = await api.post('/results/ai-benchmark', {
+        answers: customAnswers,
+        useRemoteAI: false,
+      });
+      setComparisonData(res.data?.data || null);
+    } catch (err: any) {
+      alert(err.message || 'Failed to run 50-answer AI comparison benchmark.');
+    } finally {
+      setComparisonLoading(false);
     }
   };
 
@@ -252,6 +343,23 @@ export const StaffExamResults: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Sparkles className="w-3.5 h-3.5 text-indigo-brand" />}
+                  onClick={handleBulkAiGradeDescriptive}
+                  isLoading={isBulkAiGrading}
+                >
+                  AI Grade Descriptive
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<BarChart3 className="w-3.5 h-3.5 text-emerald-600" />}
+                  onClick={handleOpenAiComparison}
+                >
+                  AI vs Teacher (±1 Mark)
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -445,6 +553,14 @@ export const StaffExamResults: React.FC = () => {
                               leftIcon={<Edit3 className="w-3.5 h-3.5" />}
                               onClick={() => {
                                 setActiveGradingResult(res);
+                                const mMap: Record<string, number> = {};
+                                const fMap: Record<string, string> = {};
+                                (res.questionBreakdown || []).forEach((item) => {
+                                  mMap[item.questionId] = item.marksObtained;
+                                  fMap[item.questionId] = item.feedback || '';
+                                });
+                                setDraftMarksMap(mMap);
+                                setDraftFeedbackMap(fMap);
                                 if (res.questionBreakdown && res.questionBreakdown.length > 0) {
                                   setGradingQuestionId(res.questionBreakdown[0].questionId);
                                   setGradingMarks(res.questionBreakdown[0].marksObtained);
@@ -452,7 +568,7 @@ export const StaffExamResults: React.FC = () => {
                                 }
                               }}
                             >
-                              Inspect Code
+                              Inspect / Grade
                             </Button>
                           </div>
                         </td>
@@ -535,30 +651,65 @@ export const StaffExamResults: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Manual Mark Override Form for this question */}
-                  <div className="flex items-center gap-3 pt-2 border-t border-pearl-100">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-medium text-midnight-700">Override Marks:</span>
+                  {/* Manual Mark Override + AI Rubric Grading Form */}
+                  <div className="space-y-2 pt-2 border-t border-pearl-100">
+                    {(q.questionType === 'short_answer' || q.questionType === 'long_answer') && q.explanation && (
+                      <div className="p-2 rounded bg-indigo-50/70 border border-indigo-200 text-[11px] text-indigo-950">
+                        <strong>Rubric / Key Points:</strong> {q.explanation}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-medium text-midnight-700">Marks:</span>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min={0}
+                          max={q.maxMarks}
+                          className="w-16 rounded border border-pearl-300 px-2 py-1 text-center font-bold"
+                          value={draftMarksMap[q.questionId] ?? q.marksObtained}
+                          onChange={(e) =>
+                            setDraftMarksMap((prev) => ({
+                              ...prev,
+                              [q.questionId]: Number(e.target.value),
+                            }))
+                          }
+                        />
+                      </div>
                       <input
-                        type="number"
-                        min={0}
-                        max={q.maxMarks}
-                        className="w-16 rounded border border-pearl-300 px-2 py-1 text-center font-bold"
-                        defaultValue={q.marksObtained}
-                        onBlur={(e) => {
-                          setGradingQuestionId(q.questionId);
-                          setGradingMarks(Number(e.target.value));
-                        }}
+                        type="text"
+                        placeholder="Feedback / rubric note..."
+                        className="flex-1 min-w-[160px] rounded border border-pearl-300 px-2.5 py-1 text-[11px]"
+                        value={draftFeedbackMap[q.questionId] ?? q.feedback ?? ''}
+                        onChange={(e) =>
+                          setDraftFeedbackMap((prev) => ({
+                            ...prev,
+                            [q.questionId]: e.target.value,
+                          }))
+                        }
                       />
+                      {(q.questionType === 'short_answer' || q.questionType === 'long_answer') && (
+                        <Button
+                          variant="electric"
+                          size="sm"
+                          leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+                          onClick={() => handleAiGradeQuestion(q.questionId)}
+                          isLoading={aiGradingQId === q.questionId}
+                        >
+                          AI Grade (Rubric)
+                        </Button>
+                      )}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() =>
+                          handleSaveGradeForQuestion(q.questionId, q.marksObtained, q.feedback || '')
+                        }
+                        isLoading={savingGrade && gradingQuestionId === q.questionId}
+                      >
+                        Update Grade
+                      </Button>
                     </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={handleSaveGrade}
-                      isLoading={savingGrade && gradingQuestionId === q.questionId}
-                    >
-                      Update Grade
-                    </Button>
                   </div>
                 </div>
               ))}
@@ -592,6 +743,170 @@ export const StaffExamResults: React.FC = () => {
           }}
           attemptId={selectedAttemptId}
         />
+      )}
+
+      {/* AI vs Teacher Marks Calibration Modal (50-Answer Benchmark) */}
+      {isComparisonOpen && (
+        <Modal
+          isOpen={isComparisonOpen}
+          onClose={() => setIsComparisonOpen(false)}
+          title="AI vs Teacher Grading Calibration (±1 Mark Accuracy)"
+          size="xl"
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-pearl-100 border border-pearl-200 text-xs">
+              <div>
+                <p className="font-bold text-midnight-900">
+                  Compare AI Rubric Marks vs Teacher Marks
+                </p>
+                <p className="text-midnight-600">
+                  Target: At least 80% of AI-graded descriptive answers within ±1 mark of teacher grading.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowCustomJsonInput((v) => !v)}
+                >
+                  {showCustomJsonInput ? 'Hide Custom JSON' : 'Import 50 Answers JSON'}
+                </Button>
+                <Button
+                  variant="electric"
+                  size="sm"
+                  leftIcon={<Sparkles className="w-3.5 h-3.5" />}
+                  onClick={handleRun50Benchmark}
+                  isLoading={comparisonLoading}
+                >
+                  Run 50-Answer Calibration
+                </Button>
+              </div>
+            </div>
+
+            {showCustomJsonInput && (
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-bold text-midnight-700">
+                  Paste JSON Array of answers (questionText, modelAnswer, rubric, studentAnswer, maxMarks, teacherMarks):
+                </label>
+                <textarea
+                  rows={4}
+                  value={benchmarkCustomJson}
+                  onChange={(e) => setBenchmarkCustomJson(e.target.value)}
+                  placeholder='[{"questionText":"...","modelAnswer":"...","rubric":"...","studentAnswer":"...","maxMarks":5,"teacherMarks":4}]'
+                  className="w-full rounded-lg border border-pearl-300 p-2 text-[11px] font-mono"
+                />
+              </div>
+            )}
+
+            {comparisonLoading ? (
+              <LoadingSkeleton count={3} className="h-20" />
+            ) : !comparisonData || comparisonData.totalCompared === 0 ? (
+              <div className="p-6 text-center rounded-xl border border-dashed border-pearl-300 bg-pearl-50 text-xs text-midnight-600 space-y-2">
+                <p className="font-bold text-midnight-900">
+                  No exam answers have both AI Marks and Teacher Marks yet.
+                </p>
+                <p>
+                  Run <strong>AI Grade Descriptive</strong> + <strong>Update Grade</strong> on student submissions, or click{' '}
+                  <strong>Run 50-Answer Calibration</strong> above to validate the 50-answer dataset immediately.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 rounded-xl border border-pearl-200 bg-white text-center">
+                    <span className="text-[10px] font-semibold uppercase text-midnight-500">
+                      Total Compared
+                    </span>
+                    <p className="text-xl font-black text-midnight-950 mt-0.5">
+                      {comparisonData.totalCompared}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-pearl-200 bg-white text-center">
+                    <span className="text-[10px] font-semibold uppercase text-midnight-500">
+                      Within ±1 Mark
+                    </span>
+                    <p className="text-xl font-black text-indigo-brand mt-0.5">
+                      {comparisonData.withinOneMarkCount} / {comparisonData.totalCompared}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-pearl-200 bg-white text-center">
+                    <span className="text-[10px] font-semibold uppercase text-midnight-500">
+                      Agreement Rate (Target ≥80%)
+                    </span>
+                    <p
+                      className={`text-xl font-black mt-0.5 ${
+                        comparisonData.meetsTarget80Percent ? 'text-emerald-600' : 'text-amber-600'
+                      }`}
+                    >
+                      {comparisonData.withinOneMarkPercentage}%{' '}
+                      <span className="text-xs font-bold">
+                        {comparisonData.meetsTarget80Percent ? '✓ PASS' : 'BELOW 80%'}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-pearl-200 bg-white text-center">
+                    <span className="text-[10px] font-semibold uppercase text-midnight-500">
+                      Mean Abs Error
+                    </span>
+                    <p className="text-xl font-black text-midnight-800 mt-0.5">
+                      ±{comparisonData.meanAbsoluteError}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="max-h-[45vh] overflow-y-auto border border-pearl-200 rounded-xl">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-pearl-100 sticky top-0 text-midnight-700 font-bold">
+                      <tr>
+                        <th className="py-2 px-3">#</th>
+                        <th className="py-2 px-3">Question & Student Answer</th>
+                        <th className="py-2 px-3 text-center">Teacher</th>
+                        <th className="py-2 px-3 text-center">AI</th>
+                        <th className="py-2 px-3 text-center">Diff</th>
+                        <th className="py-2 px-3 text-center">±1 Mark</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-pearl-100 bg-white">
+                      {(comparisonData.items || []).map((row: any, idx: number) => (
+                        <tr key={row.id || idx} className="hover:bg-pearl-50">
+                          <td className="py-2 px-3 font-mono font-bold text-midnight-500">
+                            {row.index || idx + 1}
+                          </td>
+                          <td className="py-2 px-3 max-w-md">
+                            <p className="font-bold text-midnight-900 line-clamp-1">
+                              {row.questionText}
+                            </p>
+                            <p className="text-midnight-600 line-clamp-2">{row.studentAnswer}</p>
+                          </td>
+                          <td className="py-2 px-3 text-center font-bold text-midnight-900">
+                            {row.teacherMarks} / {row.maxMarks}
+                          </td>
+                          <td className="py-2 px-3 text-center font-bold text-indigo-brand">
+                            {row.aiMarks} / {row.maxMarks}
+                          </td>
+                          <td className="py-2 px-3 text-center font-mono">
+                            {row.difference}
+                          </td>
+                          <td className="py-2 px-3 text-center">
+                            <Badge variant={row.withinOneMark ? 'success' : 'danger'}>
+                              {row.withinOneMark ? 'Within ±1' : 'Outside ±1'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end pt-2 border-t border-pearl-200">
+              <Button variant="outline" onClick={() => setIsComparisonOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

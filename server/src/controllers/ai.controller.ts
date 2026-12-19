@@ -12,6 +12,7 @@ const generateSchema = z.object({
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
   count: z.number().int().min(1).max(100).optional(),
   mcqCount: z.number().int().min(0).max(100).optional(),
+  shortAnswerCount: z.number().int().min(0).max(50).optional(),
   codingCount: z.number().int().min(0).max(50).optional(),
   questionTypes: z.array(z.string()).optional(),
   marksPerQuestion: z.number().min(1).default(1),
@@ -33,8 +34,9 @@ const generateFromDocSchema = z.object({
   subject: z.string().optional(),
   count: z.number().int().min(1).max(100).optional(),
   mcqCount: z.number().int().min(0).max(100).optional(),
+  shortAnswerCount: z.number().int().min(0).max(50).optional(),
   codingCount: z.number().int().min(0).max(50).optional(),
-  questionTypes: z.enum(['all', 'mcq', 'programming']).default('all'),
+  questionTypes: z.enum(['all', 'mcq', 'programming', 'short_answer']).default('all'),
   difficulty: z.enum(['easy', 'medium', 'hard', 'mixed']).default('mixed'),
 });
 
@@ -134,12 +136,16 @@ export class AIController {
     const userId = req.user!.userId;
     const orgId = req.user?.organizationId;
 
-    const hasSplitCounts = data.mcqCount !== undefined || data.codingCount !== undefined;
+    const hasSplitCounts =
+      data.mcqCount !== undefined ||
+      data.shortAnswerCount !== undefined ||
+      data.codingCount !== undefined;
     const targetMcqCount = hasSplitCounts ? data.mcqCount ?? 0 : data.count ?? 5;
+    const targetShortAnswerCount = hasSplitCounts ? data.shortAnswerCount ?? 0 : 0;
     const targetCodingCount = hasSplitCounts ? data.codingCount ?? 0 : 0;
 
-    if (targetMcqCount + targetCodingCount < 1) {
-      sendError(res, 'Please request at least 1 MCQ or Coding question.', 400);
+    if (targetMcqCount + targetShortAnswerCount + targetCodingCount < 1) {
+      sendError(res, 'Please request at least 1 MCQ, Short Answer, or Coding question.', 400);
       return;
     }
 
@@ -152,8 +158,23 @@ export class AIController {
             topic: data.topic,
             difficulty: data.difficulty,
             count: targetMcqCount,
-            questionTypes: data.questionTypes,
+            questionTypes: data.questionTypes || ['mcq'],
             marksPerQuestion: data.marksPerQuestion,
+            language: data.language,
+          })
+        : [];
+
+    const shortAnswerItems =
+      targetShortAnswerCount > 0
+        ? await AIQuestionService.generateQuestions({
+            userId,
+            organizationId: orgId,
+            subject: data.subject,
+            topic: data.topic,
+            difficulty: data.difficulty,
+            count: targetShortAnswerCount,
+            questionTypes: ['short_answer'],
+            marksPerQuestion: Math.max(data.marksPerQuestion, 5),
             language: data.language,
           })
         : [];
@@ -170,12 +191,12 @@ export class AIController {
           })
         : [];
 
-    const questions = [...mcqItems, ...codingItems];
+    const questions = [...mcqItems, ...shortAnswerItems, ...codingItems];
 
     sendSuccess(
       res,
       questions,
-      `Generated ${questions.length} questions (${mcqItems.length} MCQs, ${codingItems.length} Coding). Please review before saving to your question bank.`
+      `Generated ${questions.length} questions (${mcqItems.length} MCQs, ${shortAnswerItems.length} Short Answer, ${codingItems.length} Coding). Please review before saving to your question bank.`
     );
   }
 
@@ -260,10 +281,12 @@ export class AIController {
     }
 
     if (
-      (data.mcqCount !== undefined || data.codingCount !== undefined) &&
-      (data.mcqCount ?? 0) + (data.codingCount ?? 0) < 1
+      (data.mcqCount !== undefined ||
+        data.shortAnswerCount !== undefined ||
+        data.codingCount !== undefined) &&
+      (data.mcqCount ?? 0) + (data.shortAnswerCount ?? 0) + (data.codingCount ?? 0) < 1
     ) {
-      sendError(res, 'Please request at least 1 MCQ or Coding question.', 400);
+      sendError(res, 'Please request at least 1 MCQ, Short Answer, or Coding question.', 400);
       return;
     }
 

@@ -157,6 +157,15 @@ export const StudentExamWelcome: React.FC = () => {
       sessionStorage.setItem('evaltech_submission_token', res.data?.data?.submissionToken);
       sessionStorage.setItem('evaltech_exam_session', JSON.stringify(res.data?.data));
 
+      // Attempt fullscreen entry directly on user gesture
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } catch {
+        // Browser may block fullscreen if not supported
+      }
+
       navigate(`/exam/${exam.examCode}/take`);
     } catch (err: any) {
       setError(err.message || 'Unable to join exam. Please verify credentials.');

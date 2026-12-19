@@ -93,6 +93,7 @@ export const StaffQuestionBank: React.FC = () => {
   const [aiTopic, setAiTopic] = useState('');
   const [aiSubject, setAiSubject] = useState('');
   const [aiMcqCount, setAiMcqCount] = useState(5);
+  const [aiShortAnswerCount, setAiShortAnswerCount] = useState(0);
   const [aiCodingCount, setAiCodingCount] = useState(0);
   const [aiDifficulty, setAiDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -110,7 +111,8 @@ export const StaffQuestionBank: React.FC = () => {
   const [docSubject, setDocSubject] = useState<string>('');
   const [docDescription, setDocDescription] = useState<string>('');
   const [docMcqCount, setDocMcqCount] = useState<number>(5);
-  const [docCodingCount, setDocCodingCount] = useState<number>(2);
+  const [docShortAnswerCount, setDocShortAnswerCount] = useState<number>(2);
+  const [docCodingCount, setDocCodingCount] = useState<number>(1);
   const [docDifficulty, setDocDifficulty] = useState<'mixed' | 'easy' | 'medium' | 'hard'>('mixed');
   const [docStep, setDocStep] = useState<'upload' | 'review'>('upload');
   const [docAnalyzing, setDocAnalyzing] = useState<boolean>(false);
@@ -306,9 +308,10 @@ export const StaffQuestionBank: React.FC = () => {
     setFormError(null);
 
     const mcqNum = Math.max(0, Number(aiMcqCount) || 0);
+    const saNum = Math.max(0, Number(aiShortAnswerCount) || 0);
     const codingNum = Math.max(0, Number(aiCodingCount) || 0);
-    if (mcqNum + codingNum < 1) {
-      setFormError('Please specify at least 1 MCQ or Coding question to generate.');
+    if (mcqNum + saNum + codingNum < 1) {
+      setFormError('Please specify at least 1 MCQ, Short Answer, or Coding question to generate.');
       return;
     }
 
@@ -320,8 +323,9 @@ export const StaffQuestionBank: React.FC = () => {
         topic: aiTopic,
         difficulty: aiDifficulty,
         mcqCount: mcqNum,
+        shortAnswerCount: saNum,
         codingCount: codingNum,
-        count: mcqNum + codingNum,
+        count: mcqNum + saNum + codingNum,
       });
 
       setAiGeneratedItems(res.data?.data || []);
@@ -398,7 +402,8 @@ export const StaffQuestionBank: React.FC = () => {
     setDocSubject('');
     setDocDescription('');
     setDocMcqCount(5);
-    setDocCodingCount(2);
+    setDocShortAnswerCount(2);
+    setDocCodingCount(1);
     setDocDifficulty('mixed');
     setDocStep('upload');
     setDocAnalyzing(false);
@@ -478,14 +483,22 @@ export const StaffQuestionBank: React.FC = () => {
     }
 
     const mcqNum = Math.max(0, Number(docMcqCount) || 0);
+    const saNum = Math.max(0, Number(docShortAnswerCount) || 0);
     const codingNum = Math.max(0, Number(docCodingCount) || 0);
-    if (mcqNum + codingNum < 1) {
-      setDocError('Please enter at least 1 MCQ or Coding question to generate.');
+    if (mcqNum + saNum + codingNum < 1) {
+      setDocError('Please enter at least 1 MCQ, Short Answer, or Coding question to generate.');
       return;
     }
 
+    const activeKinds = [mcqNum > 0, saNum > 0, codingNum > 0].filter(Boolean).length;
     const resolvedType =
-      mcqNum > 0 && codingNum > 0 ? 'all' : codingNum > 0 ? 'programming' : 'mcq';
+      activeKinds > 1
+        ? 'all'
+        : codingNum > 0
+        ? 'programming'
+        : saNum > 0
+        ? 'short_answer'
+        : 'mcq';
 
     setDocAnalyzing(true);
     try {
@@ -497,8 +510,9 @@ export const StaffQuestionBank: React.FC = () => {
         bankTitle: docBankTitle.trim() || undefined,
         subject: docSubject.trim() || undefined,
         mcqCount: mcqNum,
+        shortAnswerCount: saNum,
         codingCount: codingNum,
-        count: mcqNum + codingNum,
+        count: mcqNum + saNum + codingNum,
         questionTypes: resolvedType,
         difficulty: docDifficulty,
       });
@@ -1576,9 +1590,9 @@ export const StaffQuestionBank: React.FC = () => {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-3">
               <Input
-                label="MCQ Questions (0-100)"
+                label="MCQ (0-100)"
                 type="number"
                 min={0}
                 max={100}
@@ -1586,7 +1600,15 @@ export const StaffQuestionBank: React.FC = () => {
                 onChange={(e) => setAiMcqCount(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
               />
               <Input
-                label="Coding Questions (0-50)"
+                label="Short Answer (0-50)"
+                type="number"
+                min={0}
+                max={50}
+                value={aiShortAnswerCount}
+                onChange={(e) => setAiShortAnswerCount(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
+              />
+              <Input
+                label="Coding (0-50)"
                 type="number"
                 min={0}
                 max={50}
@@ -1598,7 +1620,7 @@ export const StaffQuestionBank: React.FC = () => {
             <div className="text-[11px] font-semibold text-indigo-brand bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2 flex items-center justify-between">
               <span>Total Questions to Generate:</span>
               <span>
-                {aiMcqCount + aiCodingCount} ({aiMcqCount} MCQs + {aiCodingCount} Coding)
+                {aiMcqCount + aiShortAnswerCount + aiCodingCount} ({aiMcqCount} MCQs + {aiShortAnswerCount} Short Answer + {aiCodingCount} Coding)
               </span>
             </div>
 
@@ -1657,7 +1679,7 @@ export const StaffQuestionBank: React.FC = () => {
                     ) : (
                       <>
                         <p className="text-xs font-bold text-midnight-900">{q.text}</p>
-                        {q.options && q.options.length > 0 && (
+                        {q.options && q.options.length > 0 ? (
                           <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                             {q.options.map((opt: any) => {
                               const isCorrect = q.correctAnswers?.includes(opt.id);
@@ -1675,7 +1697,12 @@ export const StaffQuestionBank: React.FC = () => {
                               );
                             })}
                           </div>
-                        )}
+                        ) : q.correctAnswers && q.correctAnswers.length > 0 ? (
+                          <div className="p-2 rounded border bg-emerald-50/70 border-emerald-200 text-[11px] text-emerald-950">
+                            <strong className="block text-emerald-800">Model Answer:</strong>
+                            <span>{q.correctAnswers.join('; ')}</span>
+                          </div>
+                        ) : null}
                         {q.explanation && (
                           <p className="text-[10px] text-midnight-600 italic">Why: {q.explanation}</p>
                         )}
@@ -1861,9 +1888,9 @@ export const StaffQuestionBank: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <Input
-                label="MCQ Questions (0-100)"
+                label="MCQ (0-100)"
                 type="number"
                 min={0}
                 max={100}
@@ -1874,7 +1901,18 @@ export const StaffQuestionBank: React.FC = () => {
               />
 
               <Input
-                label="Coding Questions (0-50)"
+                label="Short Answer (0-50)"
+                type="number"
+                min={0}
+                max={50}
+                value={docShortAnswerCount}
+                onChange={(e) =>
+                  setDocShortAnswerCount(Math.max(0, Math.min(50, Number(e.target.value) || 0)))
+                }
+              />
+
+              <Input
+                label="Coding (0-50)"
                 type="number"
                 min={0}
                 max={50}
@@ -1904,7 +1942,7 @@ export const StaffQuestionBank: React.FC = () => {
             <div className="text-[11px] font-semibold text-indigo-brand bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2 flex items-center justify-between">
               <span>Total Questions to Generate:</span>
               <span>
-                {docMcqCount + docCodingCount} Questions ({docMcqCount} MCQs + {docCodingCount} Coding)
+                {docMcqCount + docShortAnswerCount + docCodingCount} Questions ({docMcqCount} MCQs + {docShortAnswerCount} Short Answer + {docCodingCount} Coding)
               </span>
             </div>
 
@@ -2079,7 +2117,7 @@ export const StaffQuestionBank: React.FC = () => {
                     ) : (
                       /* MCQ Details Preview */
                       <div className="mt-3 pl-8 space-y-2">
-                        {q.options && q.options.length > 0 && (
+                        {q.options && q.options.length > 0 ? (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
                             {q.options.map((opt: any) => {
                               const isCorrect = (q.correctAnswers || []).includes(opt.id);
@@ -2104,10 +2142,15 @@ export const StaffQuestionBank: React.FC = () => {
                               );
                             })}
                           </div>
-                        )}
+                        ) : q.correctAnswers && q.correctAnswers.length > 0 ? (
+                          <div className="p-2.5 rounded-lg border bg-emerald-50/70 border-emerald-200 text-[11px] text-emerald-950">
+                            <strong className="block text-emerald-800 mb-0.5">Model Answer:</strong>
+                            <span>{q.correctAnswers.join('; ')}</span>
+                          </div>
+                        ) : null}
                         {q.explanation && (
                           <p className="text-[10px] text-midnight-600 italic bg-pearl-50 p-2 rounded border border-pearl-200">
-                            <strong>Explanation:</strong> {q.explanation}
+                            <strong>{q.type === 'short_answer' ? 'Rubric / Key Points:' : 'Explanation:'}</strong> {q.explanation}
                           </p>
                         )}
                       </div>

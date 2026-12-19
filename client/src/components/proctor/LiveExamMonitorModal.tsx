@@ -479,6 +479,34 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
                           </div>
                         </div>
 
+                        {att.webcamSnapshots && att.webcamSnapshots.length > 0 && (
+                          <div className="pt-2 border-t border-pearl-200">
+                            <span className="font-bold text-midnight-900 text-[11px] block mb-1.5">
+                              Periodic Webcam Snapshots (Every 60s — Total: {att.webcamSnapshotsCount || att.webcamSnapshots.length}):
+                            </span>
+                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                              {att.webcamSnapshots.map((snap: any, sIdx: number) => (
+                                <div
+                                  key={sIdx}
+                                  className="rounded-lg border border-pearl-300 bg-white overflow-hidden shadow-sm"
+                                >
+                                  <img
+                                    src={snap.imageData}
+                                    alt={`Snapshot ${sIdx + 1}`}
+                                    className="w-full h-16 object-cover bg-midnight-950"
+                                  />
+                                  <div className="px-1.5 py-1 text-[9px] font-mono text-midnight-600 flex items-center justify-between">
+                                    <span>{new Date(snap.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+                                    <span className={snap.faceCount === 1 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                                      {snap.faceCount !== undefined ? `${snap.faceCount}F` : ''}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {att.recentViolations && att.recentViolations.length > 0 && (
                           <div className="pt-2 border-t border-pearl-200">
                             <span className="font-bold text-amber-900 text-[11px] block mb-1">

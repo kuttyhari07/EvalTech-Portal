@@ -292,9 +292,12 @@ export class AIQuestionService {
       },
     ];
 
+    const filteredPool = sampleTopics.filter((t) => types.includes(t.type));
+    const activePool = filteredPool.length > 0 ? filteredPool : sampleTopics;
+
     for (let i = 0; i < count; i++) {
       const qIdx = startIndex + i;
-      const template = sampleTopics[qIdx % sampleTopics.length];
+      const template = activePool[qIdx % activePool.length];
       questions.push({
         subject: params.subject,
         topic: params.topic,
@@ -594,8 +597,9 @@ export class AIQuestionService {
     subject?: string;
     count?: number;
     mcqCount?: number;
+    shortAnswerCount?: number;
     codingCount?: number;
-    questionTypes?: 'all' | 'mcq' | 'programming';
+    questionTypes?: 'all' | 'mcq' | 'programming' | 'short_answer';
     difficulty?: 'easy' | 'medium' | 'hard' | 'mixed';
   }): Promise<{
     suggestedBankTitle: string;
@@ -607,21 +611,34 @@ export class AIQuestionService {
     const questionTypes = params.questionTypes || 'all';
 
     let targetMcqCount: number;
+    let targetShortAnswerCount: number;
     let targetCodingCount: number;
 
-    if (params.mcqCount !== undefined || params.codingCount !== undefined) {
+    if (
+      params.mcqCount !== undefined ||
+      params.shortAnswerCount !== undefined ||
+      params.codingCount !== undefined
+    ) {
       targetMcqCount = Math.min(Math.max(0, params.mcqCount ?? 0), 100);
+      targetShortAnswerCount = Math.min(Math.max(0, params.shortAnswerCount ?? 0), 50);
       targetCodingCount = Math.min(Math.max(0, params.codingCount ?? 0), 50);
     } else {
       const total = Math.min(Math.max(1, params.count || 5), 100);
       if (questionTypes === 'mcq') {
         targetMcqCount = total;
+        targetShortAnswerCount = 0;
+        targetCodingCount = 0;
+      } else if (questionTypes === 'short_answer') {
+        targetMcqCount = 0;
+        targetShortAnswerCount = Math.min(total, 50);
         targetCodingCount = 0;
       } else if (questionTypes === 'programming') {
         targetMcqCount = 0;
+        targetShortAnswerCount = 0;
         targetCodingCount = Math.min(total, 50);
       } else {
         targetCodingCount = Math.min(Math.max(1, Math.floor(total / 5)), 50);
+        targetShortAnswerCount = 0;
         targetMcqCount = Math.max(0, total - targetCodingCount);
       }
     }
@@ -761,7 +778,86 @@ export class AIQuestionService {
       mcqQuestions.push(...fallbackMcqs);
     }
 
-    // 2. Generate exact requested Coding questions in batches
+    // 2. Generate exact requested Short-Answer descriptive questions (with model answer & rubric)
+    const shortAnswerQuestions: any[] = [];
+    const SA_BATCH_SIZE = 10;
+
+    while (shortAnswerQuestions.length < targetShortAnswerCount) {
+      const batchSize = Math.min(SA_BATCH_SIZE, targetShortAnswerCount - shortAnswerQuestions.length);
+      const excludeTexts = shortAnswerQuestions.map((q) => q.text).filter(Boolean).slice(-20);
+      const avoidClause =
+        excludeTexts.length > 0
+          ? `\nDo NOT repeat or paraphrase any of these already-generated questions:\n- ${excludeTexts.join('\n- ')}\n`
+          : '';
+
+      const saPrompt = `
+        You are an expert university professor and examination creator.
+        Analyze the provided document and generate strictly ${batchSize} short-answer descriptive questions.
+        Difficulty: ${difficulty} (Options: 'easy', 'medium', 'hard', 'mixed').
+        Desired Subject: ${params.subject ? params.subject : 'Auto-detect from document'}
+        Desired Bank Title: ${params.bankTitle ? params.bankTitle : 'Auto-detect from document content or title'}
+        ${avoidClause}
+        Respond STRICTLY with a single valid JSON object (no markdown code blocks):
+        {
+          "suggestedBankTitle": "Concise, descriptive title for this Question Bank",
+          "suggestedSubject": "Academic subject name",
+          "suggestedDescription": "Brief 1-2 sentence description",
+          "questions": [
+            {
+              "type": "short_answer",
+              "text": "Clear open-ended short-answer question",
+              "difficulty": "easy" | "medium" | "hard",
+              "options": [],
+              "correctAnswers": ["Comprehensive 2-4 sentence model answer"],
+              "explanation": "Grading Rubric: Award marks for mentioning key concepts A, B, and C.",
+              "defaultMarks": 5
+            }
+          ]
+        }
+      `;
+
+      const parsed = await this.callGeminiJSON(buildDocParts(saPrompt));
+      if (!parsed) break;
+
+      if (mcqQuestions.length === 0 && shortAnswerQuestions.length === 0) {
+        if (!params.bankTitle && parsed.suggestedBankTitle) suggestedBankTitle = parsed.suggestedBankTitle;
+        if (!params.subject && parsed.suggestedSubject) suggestedSubject = parsed.suggestedSubject;
+        if (parsed.suggestedDescription) suggestedDescription = parsed.suggestedDescription;
+      }
+
+      const items = Array.isArray(parsed.questions) ? parsed.questions : [];
+      if (items.length === 0) break;
+
+      for (const q of items) {
+        shortAnswerQuestions.push({
+          ...q,
+          type: 'short_answer',
+          options: [],
+          defaultMarks: Number(q.defaultMarks) || 5,
+        });
+      }
+    }
+
+    if (shortAnswerQuestions.length < targetShortAnswerCount) {
+      const remaining = targetShortAnswerCount - shortAnswerQuestions.length;
+      const fbDifficulty = difficulty === 'mixed' ? 'medium' : difficulty;
+      const fallbackSAs = this.generateFallbackQuestions(
+        {
+          userId: params.userId,
+          organizationId: params.organizationId,
+          subject: suggestedSubject,
+          topic: suggestedBankTitle,
+        },
+        remaining,
+        fbDifficulty,
+        5,
+        ['short_answer'],
+        shortAnswerQuestions.length
+      );
+      shortAnswerQuestions.push(...fallbackSAs);
+    }
+
+    // 3. Generate exact requested Coding questions in batches
     const docBaseParts = isPdf && params.fileBase64
       ? [{ inlineData: { mimeType: 'application/pdf', data: params.fileBase64 } }]
       : extractedText
@@ -780,13 +876,14 @@ export class AIQuestionService {
 
     const combinedQuestions = [
       ...mcqQuestions.slice(0, targetMcqCount),
+      ...shortAnswerQuestions.slice(0, targetShortAnswerCount),
       ...codingQuestions.slice(0, targetCodingCount),
     ];
 
     await AIUsageLog.create({
       userId: params.userId,
       organizationId: params.organizationId,
-      prompt: `Generate Question Bank (${targetMcqCount} MCQs, ${targetCodingCount} Coding) from: ${params.fileName || 'Pasted Content'}`,
+      prompt: `Generate Question Bank (${targetMcqCount} MCQs, ${targetShortAnswerCount} Short Answer, ${targetCodingCount} Coding) from: ${params.fileName || 'Pasted Content'}`,
       action: 'generate_from_document',
       questionCountGenerated: combinedQuestions.length,
       tokensUsed: combinedQuestions.length * 150,

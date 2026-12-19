@@ -387,6 +387,48 @@ export class AttemptController {
     sendSuccess(res, { recorded: true });
   }
 
+  static async recordWebcamSnapshot(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    const { submissionToken, imageData, faceCount, faceStatus } = req.body;
+
+    if (!submissionToken || !imageData || typeof imageData !== 'string') {
+      sendError(res, 'Invalid webcam snapshot payload', 400);
+      return;
+    }
+
+    // Cap snapshot payload length (~150KB max base64 image)
+    if (imageData.length > 200000) {
+      sendError(res, 'Snapshot image payload too large', 413);
+      return;
+    }
+
+    const updated = await ExamAttempt.updateOne(
+      { _id: id, submissionToken, status: ATTEMPT_STATUS.IN_PROGRESS },
+      {
+        $push: {
+          webcamSnapshots: {
+            $each: [
+              {
+                timestamp: new Date(),
+                imageData,
+                faceCount: typeof faceCount === 'number' ? faceCount : undefined,
+                faceStatus: faceStatus ? String(faceStatus) : undefined,
+              },
+            ],
+            $slice: -120,
+          },
+        },
+      }
+    );
+
+    if (updated.matchedCount === 0) {
+      sendError(res, 'Active exam attempt not found', 404);
+      return;
+    }
+
+    sendSuccess(res, { captured: true, timestamp: new Date() });
+  }
+
   static async submitAttempt(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
     const {

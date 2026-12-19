@@ -82,6 +82,10 @@ export const useAIProctor = ({
   const [faceStatus, setFaceStatus] = useState<FaceStatus>('normal');
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>('silent');
   const [faceCount, setFaceCount] = useState<number>(1);
+  const faceStatusRef = useRef<FaceStatus>('normal');
+  faceStatusRef.current = faceStatus;
+  const faceCountRef = useRef<number>(1);
+  faceCountRef.current = faceCount;
   const [audioLevel, setAudioLevel] = useState<number>(0);
   const [motionLevel, setMotionLevel] = useState<number>(0);
   const [faceCenter, setFaceCenter] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.5 });
@@ -834,6 +838,50 @@ export const useAIProctor = ({
       clearInterval(visionInterval);
     };
   }, [isReady, issueViolationStrike]);
+
+  // 3. PERIODIC WEBCAM SNAPSHOT CAPTURE (every 60 seconds)
+  useEffect(() => {
+    if (!isReady) return;
+
+    let snapshotCanvas: HTMLCanvasElement | null = null;
+    const captureAndUploadSnapshot = () => {
+      const video = videoRef.current;
+      const curAttemptId = attemptIdRef.current;
+      const curToken = submissionTokenRef.current;
+      if (!video || video.readyState < 2 || video.paused || !curAttemptId || !curToken) return;
+
+      try {
+        if (!snapshotCanvas) {
+          snapshotCanvas = document.createElement('canvas');
+          snapshotCanvas.width = 320;
+          snapshotCanvas.height = 240;
+        }
+        const ctx = snapshotCanvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(video, 0, 0, 320, 240);
+        const imageData = snapshotCanvas.toDataURL('image/jpeg', 0.55);
+
+        api
+          .post(`/attempts/${curAttemptId}/snapshot`, {
+            submissionToken: curToken,
+            imageData,
+            faceCount: faceCountRef.current,
+            faceStatus: faceStatusRef.current,
+          })
+          .catch(() => {});
+      } catch {
+        // Ignore transient canvas capture errors
+      }
+    };
+
+    const initialTimer = setTimeout(captureAndUploadSnapshot, 3000);
+    const snapshotInterval = setInterval(captureAndUploadSnapshot, 60000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(snapshotInterval);
+    };
+  }, [isReady]);
 
   return {
     videoRef,

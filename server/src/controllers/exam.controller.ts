@@ -410,6 +410,8 @@ export class ExamController {
         aiStrikesCount,
         isMalpracticeTerminated,
         recentViolations: violations.slice(-8),
+        webcamSnapshotsCount: attempt.webcamSnapshots?.length || 0,
+        webcamSnapshots: (attempt.webcamSnapshots || []).slice(-6),
         ipAddress: attempt.ipAddress,
         userAgent: attempt.userAgent,
         isSEB: Boolean(attempt.isSEB),

@@ -9,6 +9,7 @@ const router = Router();
 router.post('/start', verifySafeExamBrowser, AttemptController.startOrResume);
 router.post('/:id/answer', verifySafeExamBrowser, examSaveLimiter, AttemptController.saveAnswer);
 router.post('/:id/event', AttemptController.recordClientEvent);
+router.post('/:id/snapshot', AttemptController.recordWebcamSnapshot);
 router.post('/:id/submit', verifySafeExamBrowser, AttemptController.submitAttempt);
 
 export default router;
