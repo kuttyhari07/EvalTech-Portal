@@ -249,7 +249,7 @@ export class StudentController {
     }
 
     const [students, total] = await Promise.all([
-      Student.find(query).sort({ firstName: 1 }).skip(skip).limit(limitNum),
+      Student.find(query).select('-passwordHash').sort({ firstName: 1 }).skip(skip).limit(limitNum),
       Student.countDocuments(query),
     ]);
 

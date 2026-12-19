@@ -5,12 +5,12 @@ import { ROLES } from '../constants';
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN));
 
-router.post('/', requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN), StudentController.addStudent);
-router.post('/batch-import', requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN), StudentController.batchImport);
+router.post('/', StudentController.addStudent);
+router.post('/batch-import', StudentController.batchImport);
 router.get('/', StudentController.listStudents);
-router.put('/:id', requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN), StudentController.updateStudent);
-router.delete('/:id', requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN), StudentController.archiveStudent);
+router.put('/:id', StudentController.updateStudent);
+router.delete('/:id', StudentController.archiveStudent);
 
 export default router;

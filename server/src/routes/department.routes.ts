@@ -5,7 +5,7 @@ import { ROLES } from '../constants';
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN));
 
 router.post('/', requireRoles(ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN), DepartmentController.createDepartment);
 router.get('/', DepartmentController.listDepartments);
