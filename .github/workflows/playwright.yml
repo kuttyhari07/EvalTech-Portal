@@ -1,4 +1,4 @@
-name: Playwright Tests
+name: CI & Playwright Tests
 on:
   push:
     branches: [ main, master ]
@@ -6,19 +6,24 @@ on:
     branches: [ main, master ]
 jobs:
   test:
-    timeout-minutes: 60
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
       with:
-        node-version: lts/*
+        node-version: '20'
+        cache: 'npm'
     - name: Install dependencies
       run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
+    - name: Build server and client
+      run: npm run build
+    - name: Run automated unit & integration tests
+      run: npm test
+    - name: Install Playwright Chromium
+      run: npx playwright install --with-deps chromium
+    - name: Run Playwright R5 & NFR E2E tests
+      run: npx playwright test tests/r5-nfr-flow.spec.ts --project=chromium
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:

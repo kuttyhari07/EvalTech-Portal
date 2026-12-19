@@ -70,10 +70,13 @@ export default defineConfig({
     // },
   ],
 
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://localhost:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
+  /* Run local built client preview before starting tests when BASE_URL is not provided */
+  webServer: process.env.BASE_URL
+    ? undefined
+    : {
+        command: 'npm run preview --workspace=client -- --port 4173 --host 127.0.0.1 --strictPort',
+        url: 'http://127.0.0.1:4173',
+        reuseExistingServer: false,
+        timeout: 60000,
+      },
 });

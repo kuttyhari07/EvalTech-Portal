@@ -3,6 +3,13 @@ import { test, expect } from '@playwright/test';
 const BASE_URL = process.env.BASE_URL || 'https://eval-tech-portal.vercel.app';
 
 test.describe('EvalTech Live Website Full Audit', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('evaltech_onboarding_done', 'true');
+      localStorage.setItem('evaltech_language', 'en');
+    });
+  });
+
   test('API /api/health is healthy and DB connected', async ({ request }) => {
     const res = await request.get(`${BASE_URL}/api/health`);
     expect(res.status()).toBe(200);
