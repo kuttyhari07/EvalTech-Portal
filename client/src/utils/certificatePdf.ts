@@ -26,6 +26,11 @@ function escapeHtml(val: unknown): string {
  * Opens a print-ready A4 landscape certificate view and triggers browser Save-as-PDF / Print dialog.
  */
 export function downloadCertificatePdf(params: CertificatePdfParams): void {
+  if (!params.isPassed) {
+    alert('Certificates are only issued to candidates who pass the examination.');
+    return;
+  }
+
   const win = window.open('', '_blank', 'width=1100,height=780');
   if (!win) {
     alert('Please allow pop-ups to generate and download your Certificate PDF.');
@@ -107,9 +112,9 @@ export function downloadCertificatePdf(params: CertificatePdfParams): void {
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 1px;
-      background: ${params.isPassed ? '#ecfdf5' : '#fef3c7'};
-      color: ${params.isPassed ? '#047857' : '#92400e'};
-      border: 1px solid ${params.isPassed ? '#a7f3d0' : '#fde68a'};
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
     }
     .subtitle {
       text-align: center;
@@ -224,7 +229,7 @@ export function downloadCertificatePdf(params: CertificatePdfParams): void {
   <div class="cert-frame">
     <div class="header">
       <div class="brand">Eval<span>Tech</span> Assessment Credential</div>
-      <div class="badge">${params.isPassed ? 'Verified Pass' : 'Completed'}</div>
+      <div class="badge">Verified Pass</div>
     </div>
 
     <div class="subtitle">Certificate of Competency</div>

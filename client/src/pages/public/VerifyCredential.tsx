@@ -103,6 +103,14 @@ export const VerifyCredential: React.FC = () => {
               Try Again
             </Button>
           </Card>
+        ) : !data.isPassed ? (
+          <Card className="bg-slate-900/80 border-amber-900/40 text-center p-8 space-y-4">
+            <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto" />
+            <h3 className="text-lg font-bold text-amber-300">Certificate Not Issued</h3>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              Certificates are only issued to candidates who pass the examination ({data.score} / {data.maxScore}, {data.percentage}%).
+            </p>
+          </Card>
         ) : (
           <div className="space-y-6 animate-fadeIn">
             {/* Certificate Hero Card */}

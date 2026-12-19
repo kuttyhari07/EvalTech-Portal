@@ -433,7 +433,7 @@ export class ResultController {
         result.keystrokeMetrics?.score || 100
       );
     }
-    if (!result.portfolioToken) {
+    if (result.isPassed && !result.portfolioToken) {
       result.portfolioToken = `EVT-DNA-${result._id.toString().slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
       await result.save();
     }

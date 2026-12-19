@@ -231,6 +231,11 @@ export class AIAdvancedController {
       return;
     }
 
+    if (!result.isPassed) {
+      sendError(res, 'Certificates are only issued to candidates who pass the examination.', 403);
+      return;
+    }
+
     const exam: any = result.examId;
     const skillDna = AIAdvancedService.calculateSkillDna(
       result.percentage,

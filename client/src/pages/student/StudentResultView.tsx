@@ -340,7 +340,7 @@ export const StudentResultView: React.FC = () => {
                           <span className="text-[11px] text-indigo-300 font-mono">Validated by Autonomous Scoring & AI Defense</span>
                         </div>
                       </div>
-                      {result.portfolioToken && (
+                      {result.isPassed && result.portfolioToken && (
                         <Link
                           to={`/verify-credential/${result.portfolioToken}`}
                           target="_blank"
@@ -395,35 +395,37 @@ export const StudentResultView: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Action buttons: Certificate PDF, GitHub Portfolio & LinkedIn */}
+                    {/* Action buttons: Certificate PDF (Passed only), GitHub Portfolio & LinkedIn */}
                     <div className="flex flex-wrap items-center gap-2 pt-2">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        onClick={() =>
-                          downloadCertificatePdf({
-                            studentName: result.student?.name || 'Candidate',
-                            rollNo: result.student?.rollNo,
-                            examTitle: result.examTitle,
-                            subject: result.examSubject,
-                            score: result.totalScore,
-                            maxScore: result.maxScore,
-                            percentage: result.percentage,
-                            isPassed: Boolean(result.isPassed),
-                            evaluatedAt: result.evaluatedAt,
-                            verificationToken: result.portfolioToken,
-                            verificationUrl: result.portfolioToken
-                              ? `${window.location.origin}/verify-credential/${result.portfolioToken}`
-                              : undefined,
-                            skillDna: result.skillDna,
-                          })
-                        }
-                        leftIcon={<Download className="w-3.5 h-3.5" />}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white"
-                      >
-                        Certificate PDF
-                      </Button>
+                      {result.isPassed && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() =>
+                            downloadCertificatePdf({
+                              studentName: result.student?.name || 'Candidate',
+                              rollNo: result.student?.rollNo,
+                              examTitle: result.examTitle,
+                              subject: result.examSubject,
+                              score: result.totalScore,
+                              maxScore: result.maxScore,
+                              percentage: result.percentage,
+                              isPassed: true,
+                              evaluatedAt: result.evaluatedAt,
+                              verificationToken: result.portfolioToken,
+                              verificationUrl: result.portfolioToken
+                                ? `${window.location.origin}/verify-credential/${result.portfolioToken}`
+                                : undefined,
+                              skillDna: result.skillDna,
+                            })
+                          }
+                          leftIcon={<Download className="w-3.5 h-3.5" />}
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                        >
+                          Certificate PDF
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="primary"
@@ -435,16 +437,18 @@ export const StudentResultView: React.FC = () => {
                       >
                         🚀 Export to GitHub Portfolio
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleShareLinkedIn}
-                        leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0A66C2]" />}
-                        className="border-indigo-700/60 text-slate-200 hover:bg-indigo-900/60"
-                      >
-                        💼 Share Credential to LinkedIn
-                      </Button>
+                      {result.isPassed && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleShareLinkedIn}
+                          leftIcon={<Share2 className="w-3.5 h-3.5 text-[#0A66C2]" />}
+                          className="border-indigo-700/60 text-slate-200 hover:bg-indigo-900/60"
+                        >
+                          💼 Share Credential to LinkedIn
+                        </Button>
+                      )}
                     </div>
                   </div>
                 )}

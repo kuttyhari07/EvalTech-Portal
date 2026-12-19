@@ -771,31 +771,33 @@ export const StaffExamResults: React.FC = () => {
                                 Playback
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leftIcon={<Award className="w-3.5 h-3.5 text-emerald-600" />}
-                              onClick={() =>
-                                downloadCertificatePdf({
-                                  studentName: res.studentInfo?.name || 'Candidate',
-                                  rollNo: res.studentInfo?.rollNo,
-                                  examTitle: examMeta?.title || 'EvalTech Assessment',
-                                  score: res.totalScore,
-                                  maxScore: res.maxScore,
-                                  percentage: res.percentage,
-                                  isPassed: Boolean(res.isPassed),
-                                  evaluatedAt: res.evaluatedAt,
-                                  verificationToken: (res as any).portfolioToken,
-                                  verificationUrl: (res as any).portfolioToken
-                                    ? `${window.location.origin}/verify-credential/${(res as any).portfolioToken}`
-                                    : undefined,
-                                })
-                              }
-                              title="Download Certificate PDF"
-                              className="text-xs text-emerald-700 hover:text-emerald-900"
-                            >
-                              PDF
-                            </Button>
+                            {res.isPassed && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                leftIcon={<Award className="w-3.5 h-3.5 text-emerald-600" />}
+                                onClick={() =>
+                                  downloadCertificatePdf({
+                                    studentName: res.studentInfo?.name || 'Candidate',
+                                    rollNo: res.studentInfo?.rollNo,
+                                    examTitle: examMeta?.title || 'EvalTech Assessment',
+                                    score: res.totalScore,
+                                    maxScore: res.maxScore,
+                                    percentage: res.percentage,
+                                    isPassed: true,
+                                    evaluatedAt: res.evaluatedAt,
+                                    verificationToken: (res as any).portfolioToken,
+                                    verificationUrl: (res as any).portfolioToken
+                                      ? `${window.location.origin}/verify-credential/${(res as any).portfolioToken}`
+                                      : undefined,
+                                  })
+                                }
+                                title="Download Certificate PDF (Passed candidates only)"
+                                className="text-xs text-emerald-700 hover:text-emerald-900"
+                              >
+                                PDF
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"
