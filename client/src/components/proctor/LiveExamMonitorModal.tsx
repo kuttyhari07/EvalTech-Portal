@@ -42,6 +42,9 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
   const [broadcasting, setBroadcasting] = useState(false);
   const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
   const [terminatingId, setTerminatingId] = useState<string | null>(null);
+  const [alertTargetId, setAlertTargetId] = useState<string | null>(null);
+  const [directAlertMsg, setDirectAlertMsg] = useState<string>('');
+  const [sendingAlertId, setSendingAlertId] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<'all' | 'seb' | 'standard' | 'flagged'>('all');
 
@@ -107,6 +110,36 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
       alert(err.message || 'Failed to terminate session');
     } finally {
       setTerminatingId(null);
+    }
+  };
+
+  const handleOpenAlertBox = (att: any) => {
+    if (alertTargetId === att.id) {
+      setAlertTargetId(null);
+      return;
+    }
+    setAlertTargetId(att.id);
+    setDirectAlertMsg(
+      'Proctor Warning: Malpractice activity detected. Please stay centered facing your camera and do not switch tabs.'
+    );
+  };
+
+  const handleSendDirectAlert = async (attemptId: string, studentName: string) => {
+    if (!directAlertMsg.trim()) return;
+    setSendingAlertId(attemptId);
+    try {
+      await api.post(`/exams/${examId}/send-alert/${attemptId}`, {
+        message: directAlertMsg.trim(),
+      });
+      setAlertTargetId(null);
+      setDirectAlertMsg('');
+      setFeedbackMsg(`Direct warning alert sent to ${studentName}'s live exam page!`);
+      setTimeout(() => setFeedbackMsg(null), 4000);
+      fetchLiveStatus();
+    } catch (err: any) {
+      alert(err.message || 'Failed to send alert to student.');
+    } finally {
+      setSendingAlertId(null);
     }
   };
 
@@ -393,21 +426,21 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
                         )}
 
                         {/* AI Malpractice Strikes Badge */}
-                        {att.isMalpracticeTerminated || att.aiStrikesCount >= 3 ? (
+                        {att.isMalpracticeTerminated || att.aiStrikesCount >= 5 ? (
                           <span
                             className="px-2 py-0.5 rounded text-[10px] font-black bg-rose-600 text-white flex items-center gap-1 shrink-0 animate-pulse"
-                            title="Candidate reached 3 malpractice strikes and exam was automatically submitted"
+                            title="Candidate reached 5 malpractice strikes and exam was automatically submitted"
                           >
                             <ShieldAlert className="w-3.5 h-3.5 text-white" />
-                            <span>🛑 3/3 Auto-Submitted</span>
+                            <span>🛑 5/5 Auto-Submitted</span>
                           </span>
                         ) : att.aiStrikesCount > 0 ? (
                           <span
                             className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-midnight-950 flex items-center gap-1 shrink-0"
-                            title={`Candidate has ${att.aiStrikesCount} of 3 malpractice warning strikes`}
+                            title={`Candidate has ${att.aiStrikesCount} of 5 malpractice warning strikes`}
                           >
                             <AlertTriangle className="w-3 h-3 text-midnight-950" />
-                            <span>⚠️ {att.aiStrikesCount}/3 Strikes</span>
+                            <span>⚠️ {att.aiStrikesCount}/5 Strikes</span>
                           </span>
                         ) : null}
 
@@ -425,6 +458,22 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
 
                         {/* Status / Actions */}
                         <div className="flex items-center gap-2">
+                          {(att.violationsCount > 0 || isLive) && (
+                            <Button
+                              variant={att.violationsCount > 0 ? 'outline' : 'ghost'}
+                              size="sm"
+                              onClick={() => handleOpenAlertBox(att)}
+                              className={`text-[10px] py-1 px-2 h-auto ${
+                                att.violationsCount > 0
+                                  ? 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                                  : ''
+                              }`}
+                              leftIcon={<Megaphone className="w-3 h-3 text-amber-600" />}
+                            >
+                              Send Alert
+                            </Button>
+                          )}
+
                           {isLive && (
                             <Button
                               variant="danger"
@@ -448,6 +497,39 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
                         </div>
                       </div>
                     </div>
+
+                    {/* Direct Alert Composer for this specific student */}
+                    {alertTargetId === att.id && (
+                      <div className="p-3 bg-amber-50 border-t border-amber-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          type="text"
+                          value={directAlertMsg}
+                          onChange={(e) => setDirectAlertMsg(e.target.value)}
+                          placeholder={`Send direct warning to ${att.student?.name}'s exam screen...`}
+                          className="flex-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-midnight-950 focus:outline-none focus:border-amber-500"
+                        />
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            isLoading={sendingAlertId === att.id}
+                            onClick={() => handleSendDirectAlert(att.id, att.student?.name || 'Student')}
+                            leftIcon={<Send className="w-3 h-3" />}
+                          >
+                            Alert Student
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setAlertTargetId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Expanded Telemetry Details */}
                     {isExpanded && (
@@ -478,6 +560,30 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
                             </span>
                           </div>
                         </div>
+
+                        {att.proctorAlerts && att.proctorAlerts.length > 0 && (
+                          <div className="pt-2 border-t border-pearl-200">
+                            <span className="font-bold text-rose-900 text-[11px] block mb-1">
+                              Direct Alerts Sent to Student:
+                            </span>
+                            <div className="space-y-1">
+                              {att.proctorAlerts.map((al: any, aIdx: number) => (
+                                <div
+                                  key={al.id || aIdx}
+                                  className="text-[10px] p-2 rounded border bg-rose-50 border-rose-200 text-rose-950 flex items-center justify-between gap-2"
+                                >
+                                  <span>
+                                    📢 <strong>{al.senderName}:</strong> {al.message}
+                                  </span>
+                                  <span className="font-mono text-[9px] shrink-0">
+                                    {al.acknowledged ? '✓ Seen' : '⏳ Pending'} •{' '}
+                                    {new Date(al.sentAt).toLocaleTimeString()}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
 
                         {att.webcamSnapshots && att.webcamSnapshots.length > 0 && (
                           <div className="pt-2 border-t border-pearl-200">

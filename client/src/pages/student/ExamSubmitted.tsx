@@ -52,7 +52,7 @@ export const StudentExamSubmitted: React.FC = () => {
               </div>
               <h2 className="text-xl font-extrabold tracking-tight">Exam Auto-Submitted</h2>
               <p className="text-xs text-rose-200 mt-1">
-                Terminated automatically: 3 Malpractice Warnings Reached.
+                Terminated automatically: 5 Malpractice Warnings Reached.
               </p>
             </div>
           ) : (
@@ -72,10 +72,10 @@ export const StudentExamSubmitted: React.FC = () => {
             {malpracticeStatus?.terminated && (
               <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-left space-y-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-rose-900 block">
-                  AI Proctoring Incident Log (3 Strikes)
+                  AI Proctoring Incident Log (5 Strikes)
                 </span>
                 <p className="text-xs text-rose-800 leading-relaxed">
-                  Your session was automatically locked and submitted because the AI Face & Voice detector logged 3 consecutive malpractice infractions.
+                  Your session was automatically locked and submitted because the AI Face & Voice detector logged 5 consecutive malpractice infractions.
                 </p>
                 {malpracticeStatus.violations && (
                   <div className="space-y-1.5 pt-1">

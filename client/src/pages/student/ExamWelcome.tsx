@@ -441,7 +441,7 @@ export const StudentExamWelcome: React.FC = () => {
                       </span>
                     </div>
                     <Badge variant="warning" className="text-[10px]">
-                      3 Strikes Auto-Submit
+                      5 Strikes Auto-Submit
                     </Badge>
                   </div>
 
@@ -501,7 +501,7 @@ export const StudentExamWelcome: React.FC = () => {
                       className="mt-0.5 rounded border-pearl-300 text-indigo-600 focus:ring-indigo-500"
                     />
                     <span className="text-[11px] text-pearl-300 leading-tight">
-                      I understand that AI face and voice monitoring is active. Reaching <strong>3 malpractice warnings</strong> will automatically terminate and submit my examination immediately.
+                      I understand that AI face and voice monitoring is active. Reaching <strong>5 malpractice warnings</strong> will automatically terminate and submit my examination immediately.
                     </span>
                   </label>
                 </div>

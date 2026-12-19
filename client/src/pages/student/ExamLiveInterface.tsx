@@ -10,6 +10,7 @@ import { ProblemStatementPanel } from '../../components/programming/ProblemState
 import { ExecutionConsole } from '../../components/programming/ExecutionConsole';
 import { ProgrammingLanguage } from '../../types';
 import { useAIProctor } from '../../hooks/useAIProctor';
+import { playProctorWarningSound } from '../../utils/audioAlert';
 import { AIProctorHUD } from '../../components/proctor/AIProctorHUD';
 import { MalpracticeModal } from '../../components/proctor/MalpracticeModal';
 import { SocraticVivaModal } from '../../components/exam/SocraticVivaModal';
@@ -105,6 +106,15 @@ export const StudentExamLive: React.FC = () => {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
   );
 
+  // Direct Proctor Alert targeted to this specific student
+  const [directProctorAlert, setDirectProctorAlert] = useState<{
+    id: string;
+    message: string;
+    senderName: string;
+    sentAt: string;
+  } | null>(null);
+  const seenAlertIdsRef = useRef<Set<string>>(new Set());
+
   const attemptId = sessionStorage.getItem('evaltech_attempt_id');
   const submissionToken = sessionStorage.getItem('evaltech_submission_token');
 
@@ -159,7 +169,7 @@ export const StudentExamLive: React.FC = () => {
     attemptId,
     submissionToken,
     enabled: isProctoringEnabled,
-    maxStrikes: 3,
+    maxStrikes: 5,
     onAutoSubmit: handleAutoSubmit,
   });
 
@@ -365,6 +375,45 @@ export const StudentExamLive: React.FC = () => {
 
     return () => clearInterval(autoSaveInterval);
   }, [attemptId, submissionToken, session, currentIndex, answers, reviews, codeDrafts, selectedLanguage, offlineQueue.length]);
+
+  // Poll for direct Proctor Alerts addressed specifically to this student's attempt
+  useEffect(() => {
+    if (!attemptId || !submissionToken || !session || isSubmitting) return;
+
+    const fetchDirectAlerts = async () => {
+      try {
+        const res = await api.get(
+          `/attempts/${attemptId}/alerts?submissionToken=${encodeURIComponent(submissionToken)}`
+        );
+        const alerts = res.data?.data || [];
+        const nextAlert = alerts.find((a: any) => a?.id && !seenAlertIdsRef.current.has(a.id));
+        if (nextAlert) {
+          seenAlertIdsRef.current.add(nextAlert.id);
+          setDirectProctorAlert(nextAlert);
+          playProctorWarningSound(2);
+        }
+      } catch {
+        // Ignore transient polling failures
+      }
+    };
+
+    fetchDirectAlerts();
+    const alertPoll = setInterval(fetchDirectAlerts, 5000);
+    return () => clearInterval(alertPoll);
+  }, [attemptId, submissionToken, session, isSubmitting]);
+
+  const handleAcknowledgeDirectAlert = async () => {
+    const alertToAck = directProctorAlert;
+    setDirectProctorAlert(null);
+    if (!alertToAck || !attemptId || !submissionToken) return;
+    try {
+      await api.post(`/attempts/${attemptId}/alerts/${alertToAck.id}/ack`, {
+        submissionToken,
+      });
+    } catch {
+      // Already hidden locally
+    }
+  };
 
   // Report SEB client environment telemetry on mount
   useEffect(() => {
@@ -1624,6 +1673,45 @@ export const StudentExamLive: React.FC = () => {
           isTerminated={isSubmittingTerminated}
           onDismiss={dismissWarning}
         />
+      )}
+
+      {/* 🚨 Direct Real-Time Alert from Proctor to THIS Specific Student */}
+      {directProctorAlert && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-midnight-950/80 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-2xl bg-midnight-900 border-2 border-rose-500 shadow-2xl shadow-rose-600/30 text-white overflow-hidden">
+            <div className="bg-gradient-to-r from-rose-600 to-amber-600 px-5 py-3.5 flex items-center gap-2.5">
+              <ShieldAlert className="w-6 h-6 text-white shrink-0 animate-bounce" />
+              <div>
+                <h3 className="text-sm font-extrabold uppercase tracking-wide">
+                  Direct Proctor Warning Alert
+                </h3>
+                <p className="text-[11px] text-white/90">
+                  From {directProctorAlert.senderName || 'Exam Proctor'} •{' '}
+                  {new Date(directProctorAlert.sentAt).toLocaleTimeString()}
+                </p>
+              </div>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="p-3.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-100 leading-relaxed font-medium">
+                {directProctorAlert.message}
+              </div>
+              <p className="text-[11px] text-pearl-300">
+                Please adhere strictly to examination rules. Reaching 5 malpractice strikes will auto-submit your test.
+              </p>
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={handleAcknowledgeDirectAlert}
+                  leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                >
+                  Acknowledge &amp; Resume Exam
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* 🎙️ Feature 1: AI Socratic Viva Code Defense Modal */}

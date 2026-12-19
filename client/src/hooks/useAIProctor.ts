@@ -53,7 +53,7 @@ export const useAIProctor = ({
   attemptId,
   submissionToken,
   enabled = true,
-  maxStrikes = 3,
+  maxStrikes = 5,
   onAutoSubmit,
 }: UseAIProctorProps): UseAIProctorReturn => {
   const videoRef = useRef<HTMLVideoElement | null>(null);

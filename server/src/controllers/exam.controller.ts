@@ -412,6 +412,7 @@ export class ExamController {
         recentViolations: violations.slice(-8),
         webcamSnapshotsCount: attempt.webcamSnapshots?.length || 0,
         webcamSnapshots: (attempt.webcamSnapshots || []).slice(-6),
+        proctorAlerts: (attempt.proctorAlerts || []).slice(-5),
         ipAddress: attempt.ipAddress,
         userAgent: attempt.userAgent,
         isSEB: Boolean(attempt.isSEB),
@@ -474,6 +475,53 @@ export class ExamController {
     await exam.save();
 
     sendSuccess(res, exam.liveBroadcasts, 'Broadcast sent to candidates successfully.');
+  }
+
+  /**
+   * Send a direct real-time malpractice alert to one specific student's active exam page
+   */
+  static async sendStudentAlert(req: AuthRequest, res: Response): Promise<void> {
+    const { id, attemptId } = req.params;
+    const { message } = req.body;
+
+    if (!message || !String(message).trim()) {
+      sendError(res, 'Alert message is required', 400);
+      return;
+    }
+
+    const attempt = await ExamAttempt.findOne({ _id: attemptId, examId: id });
+    if (!attempt) {
+      sendError(res, 'Student attempt not found for this exam', 404);
+      return;
+    }
+
+    const senderName = req.user?.dbUser?.name || 'Exam Proctor';
+    const alertItem = {
+      id: crypto.randomBytes(6).toString('hex'),
+      message: String(message).trim(),
+      senderName,
+      sentAt: new Date(),
+      acknowledged: false,
+    };
+
+    if (!attempt.proctorAlerts) attempt.proctorAlerts = [];
+    attempt.proctorAlerts.push(alertItem);
+    attempt.clientEvents.push({
+      event: 'proctor_direct_alert',
+      timestamp: new Date(),
+      details: `Proctor (${senderName}) alerted student: ${alertItem.message}`,
+    });
+    await attempt.save();
+
+    await recordAuditLog({
+      req,
+      action: 'PROCTOR_DIRECT_ALERT_SENT',
+      entity: 'ExamAttempt',
+      entityId: attempt._id.toString(),
+      metadata: { examId: id, studentEmail: attempt.studentInfo?.email, message: alertItem.message },
+    });
+
+    sendSuccess(res, alertItem, `Direct alert sent to ${attempt.studentInfo?.name || 'student'}.`);
   }
 
   /**

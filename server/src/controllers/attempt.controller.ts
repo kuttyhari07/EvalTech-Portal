@@ -429,6 +429,46 @@ export class AttemptController {
     sendSuccess(res, { captured: true, timestamp: new Date() });
   }
 
+  static async getProctorAlerts(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    const submissionToken = String(req.query.submissionToken || '');
+
+    if (!submissionToken) {
+      sendError(res, 'Submission token is required', 400);
+      return;
+    }
+
+    const attempt = await ExamAttempt.findOne(
+      { _id: id, submissionToken },
+      'proctorAlerts status'
+    );
+
+    if (!attempt) {
+      sendError(res, 'Attempt session not found', 404);
+      return;
+    }
+
+    const pendingAlerts = (attempt.proctorAlerts || []).filter((a) => !a.acknowledged);
+    sendSuccess(res, pendingAlerts);
+  }
+
+  static async acknowledgeProctorAlert(req: Request, res: Response): Promise<void> {
+    const { id, alertId } = req.params;
+    const { submissionToken } = req.body;
+
+    if (!submissionToken || !alertId) {
+      sendError(res, 'Submission token and alert ID are required', 400);
+      return;
+    }
+
+    await ExamAttempt.updateOne(
+      { _id: id, submissionToken, 'proctorAlerts.id': alertId },
+      { $set: { 'proctorAlerts.$.acknowledged': true } }
+    );
+
+    sendSuccess(res, { acknowledged: true });
+  }
+
   static async submitAttempt(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
     const {
@@ -469,7 +509,7 @@ export class AttemptController {
       attempt.clientEvents.push({
         event: 'malpractice_auto_submit',
         timestamp: new Date(),
-        details: reason || 'Automatic exam termination due to exceeding 3 malpractice strikes',
+        details: reason || 'Automatic exam termination due to exceeding 5 malpractice strikes',
       });
     }
 

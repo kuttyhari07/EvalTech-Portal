@@ -26,6 +26,7 @@ router.post('/:id/publish', ExamController.publishExam);
 router.post('/:id/unpublish', ExamController.unpublishExam);
 router.get('/:id/live-monitoring', ExamController.getLiveMonitoring);
 router.post('/:id/live-broadcast', ExamController.broadcastLiveMessage);
+router.post('/:id/send-alert/:attemptId', ExamController.sendStudentAlert);
 router.post('/:id/force-terminate/:attemptId', ExamController.forceTerminateAttempt);
 
 export default router;

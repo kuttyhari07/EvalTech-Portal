@@ -50,6 +50,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
 
   const strikeNumber = violation.strikeNumber || warningCount;
   const isFinalStrike = strikeNumber >= maxStrikes || isTerminated;
+  const isNearFinal = strikeNumber >= maxStrikes - 1;
 
   // Icon selector based on violation type
   const getViolationIcon = () => {
@@ -76,7 +77,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
         className={`w-full max-w-lg rounded-2xl bg-midnight-900 border-2 shadow-2xl overflow-hidden transition-all text-white ${
           isFinalStrike
             ? 'border-rose-600 shadow-rose-600/30 ring-4 ring-rose-600/20'
-            : strikeNumber === 2
+            : isNearFinal
             ? 'border-amber-500 shadow-amber-500/30 ring-4 ring-amber-500/20'
             : 'border-amber-400 shadow-amber-400/20'
         }`}
@@ -86,7 +87,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
           className={`py-4 px-6 flex items-center justify-between ${
             isFinalStrike
               ? 'bg-gradient-to-r from-rose-700 to-rose-900 text-white'
-              : strikeNumber === 2
+              : isNearFinal
               ? 'bg-gradient-to-r from-amber-600 to-amber-700 text-midnight-950'
               : 'bg-gradient-to-r from-amber-500 to-amber-600 text-midnight-950'
           }`}
@@ -97,8 +98,8 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
               <h3 className="text-base font-extrabold tracking-tight uppercase">
                 {isFinalStrike
                   ? '🛑 Examination Terminated'
-                  : strikeNumber === 2
-                  ? '⚠️ High Malpractice Warning'
+                  : isNearFinal
+                  ? '⚠️ Final Malpractice Warning'
                   : '⚠️ Malpractice Warning'}
               </h3>
               <p className="text-xs font-semibold opacity-90">
@@ -142,7 +143,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
           {isFinalStrike ? (
             <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs space-y-2">
               <span className="font-extrabold block text-rose-300 uppercase tracking-wide">
-                Maximum 3 Strikes Reached
+                Maximum {maxStrikes} Strikes Reached
               </span>
               <p className="leading-relaxed">
                 You have accumulated {maxStrikes} malpractice strikes. As per academic integrity
@@ -159,7 +160,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
                 {maxStrikes - strikeNumber} Warning{maxStrikes - strikeNumber === 1 ? '' : 's'} Remaining
               </span>
               <p className="leading-relaxed text-[11px]">
-                {strikeNumber === 2
+                {isNearFinal
                   ? 'CRITICAL WARNING: This is your final chance. If another violation (talking, looking away, no face, or tab switch) occurs, your exam will be SUBMITTED AUTOMATICALLY without further warning.'
                   : 'Maintain complete silence, stay centered facing the camera, and do not navigate away from the examination window.'}
               </p>
@@ -170,7 +171,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
           {!isFinalStrike && (
             <div className="pt-2 flex justify-end">
               <Button
-                variant={strikeNumber === 2 ? 'danger' : 'primary'}
+                variant={isNearFinal ? 'danger' : 'primary'}
                 className="w-full sm:w-auto font-bold py-2.5 px-6 shadow-lg"
                 onClick={onDismiss}
                 leftIcon={<CheckCircle className="w-4 h-4" />}

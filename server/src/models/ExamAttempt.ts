@@ -37,6 +37,14 @@ export interface IWebcamSnapshot {
   faceStatus?: string;
 }
 
+export interface IProctorAlert {
+  id: string;
+  message: string;
+  senderName: string;
+  sentAt: Date;
+  acknowledged?: boolean;
+}
+
 export interface IExamAttempt extends Document {
   examId: mongoose.Types.ObjectId;
   studentId?: mongoose.Types.ObjectId;
@@ -59,6 +67,7 @@ export interface IExamAttempt extends Document {
   keystrokeSnapshots?: IKeystrokeSnapshot[];
   vivaRecords?: IVivaRecord[];
   webcamSnapshots?: IWebcamSnapshot[];
+  proctorAlerts?: IProctorAlert[];
   submissionToken: string; // Token used to verify idempotent submission
   createdAt: Date;
   updatedAt: Date;
@@ -132,6 +141,15 @@ const examAttemptSchema = new Schema<IExamAttempt>(
         imageData: { type: String, required: true },
         faceCount: { type: Number },
         faceStatus: { type: String },
+      },
+    ],
+    proctorAlerts: [
+      {
+        id: { type: String, required: true },
+        message: { type: String, required: true },
+        senderName: { type: String, default: 'Exam Proctor' },
+        sentAt: { type: Date, default: Date.now },
+        acknowledged: { type: Boolean, default: false },
       },
     ],
     submissionToken: { type: String, required: true, unique: true, index: true },
