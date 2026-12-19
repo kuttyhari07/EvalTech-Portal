@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { QuestionController } from '../controllers/question.controller';
-import { authenticate } from '../middleware/auth';
+import { authenticate, requireRoles } from '../middleware/auth';
+import { ROLES } from '../constants';
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN));
 
 // Question Banks
 router.get('/banks', QuestionController.listQuestionBanks);

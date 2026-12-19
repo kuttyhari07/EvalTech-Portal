@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AIAdvancedController } from '../controllers/aiAdvanced.controller';
-import { authenticate } from '../middleware/auth';
+import { authenticate, requireRoles } from '../middleware/auth';
+import { ROLES } from '../constants';
 
 const router = Router();
 
@@ -13,7 +14,12 @@ router.post('/mutation-test', AIAdvancedController.runMutationTest);
 
 // 2. Keystroke Snapshots for Thought Playback
 router.post('/attempts/:attemptId/keystroke-snapshot', AIAdvancedController.saveKeystrokeSnapshot);
-router.get('/attempts/:attemptId/thought-playback', authenticate, AIAdvancedController.getThoughtPlayback);
+router.get(
+  '/attempts/:attemptId/thought-playback',
+  authenticate,
+  requireRoles(ROLES.STAFF, ROLES.ORG_ADMIN, ROLES.SUPER_ADMIN),
+  AIAdvancedController.getThoughtPlayback
+);
 
 // 6. Skill DNA & GitHub / LinkedIn Portfolio Export
 router.get('/results/:resultId/portfolio', AIAdvancedController.getPortfolioBundle);

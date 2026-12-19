@@ -79,6 +79,14 @@ export class ResultController {
     // Re-evaluate attempt to recalculate totalScore & pass status
     const updatedResult = await EvaluationService.evaluateAttempt(attemptId);
 
+    await recordAuditLog({
+      req,
+      action: 'SUBJECTIVE_GRADE_UPDATED',
+      entity: 'StudentAnswer',
+      entityId: studentAnswer._id.toString(),
+      metadata: { attemptId, questionId, marksAwarded: Number(marksAwarded) },
+    });
+
     sendSuccess(res, updatedResult, 'Grade updated successfully.');
   }
 
@@ -157,6 +165,14 @@ export class ResultController {
 
     await studentAnswer.save();
     const updatedResult = await EvaluationService.evaluateAttempt(attemptId);
+
+    await recordAuditLog({
+      req,
+      action: 'AI_DESCRIPTIVE_GRADED',
+      entity: 'StudentAnswer',
+      entityId: studentAnswer._id.toString(),
+      metadata: { attemptId, questionId, aiMarks: aiGrade.marksAwarded, maxMarks },
+    });
 
     sendSuccess(
       res,
@@ -238,6 +254,14 @@ export class ResultController {
     for (const attId of affectedAttemptIds) {
       await EvaluationService.evaluateAttempt(attId);
     }
+
+    await recordAuditLog({
+      req,
+      action: 'AI_BULK_DESCRIPTIVE_GRADED',
+      entity: 'Exam',
+      entityId: examId,
+      metadata: { gradedCount, attemptsUpdated: affectedAttemptIds.size },
+    });
 
     sendSuccess(
       res,
@@ -510,9 +534,195 @@ export class ResultController {
     const csvContent = [headers.join(','), ...rows].join('\n');
     const safeTitle = exam.title.replace(/[^a-zA-Z0-9_-]/g, '_');
 
+    await recordAuditLog({
+      req,
+      action: 'RESULTS_CSV_EXPORTED',
+      entity: 'Exam',
+      entityId: examId,
+      metadata: { title: exam.title, rowsExported: rows.length },
+    });
+
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="EvalTech_${safeTitle}_Results.csv"`);
     res.status(200).send(csvContent);
+  }
+
+  /**
+   * R3: Per-question Difficulty & Discrimination Index + Class & Student Topic-wise Weakness Analytics
+   */
+  static async getExamAnalytics(req: AuthRequest, res: Response): Promise<void> {
+    const { examId } = req.params;
+
+    const exam = await Exam.findById(examId);
+    if (!exam) {
+      sendError(res, 'Exam not found', 404);
+      return;
+    }
+
+    const results = await ExamResult.find({ examId }).sort({ totalScore: -1 });
+    const totalAttempts = results.length;
+    const hasMinimum20Attempts = totalAttempts >= 20;
+
+    // Fetch Question docs to ensure accurate topic names even on older ExamResult records
+    const questionIds = exam.questions.map((q) => q.questionId);
+    const questionDocs = await Question.find({ _id: { $in: questionIds } }, 'text topic subject type defaultMarks');
+    const questionMap = new Map<string, any>();
+    for (const q of questionDocs) {
+      questionMap.set(q._id.toString(), q);
+    }
+
+    // Upper 27% and Lower 27% cohorts for Discrimination Index (Kelley's 27% method)
+    const groupSize = totalAttempts > 0 ? Math.max(1, Math.round(totalAttempts * 0.27)) : 0;
+    const upperGroup = results.slice(0, groupSize);
+    const lowerGroup = results.slice(Math.max(0, totalAttempts - groupSize));
+
+    const getRatioForQuestion = (resList: any[], qIdStr: string, fallbackMax: number): number => {
+      if (resList.length === 0) return 0;
+      let ratioSum = 0;
+      for (const r of resList) {
+        const item = (r.questionBreakdown || []).find(
+          (qb: any) => qb.questionId?.toString() === qIdStr
+        );
+        const maxM = item?.maxMarks || fallbackMax || 1;
+        const obtained = Math.max(0, Number(item?.marksObtained || 0));
+        ratioSum += Math.min(1, obtained / maxM);
+      }
+      return ratioSum / resList.length;
+    };
+
+    const itemAnalysis = exam.questions.map((examQ, idx) => {
+      const qIdStr = examQ.questionId.toString();
+      const qDoc = questionMap.get(qIdStr);
+      const maxMarks = examQ.marks || qDoc?.defaultMarks || 1;
+
+      const difficultyIndex =
+        totalAttempts > 0 ? Number(getRatioForQuestion(results, qIdStr, maxMarks).toFixed(2)) : 0;
+      const upperMean = getRatioForQuestion(upperGroup, qIdStr, maxMarks);
+      const lowerMean = getRatioForQuestion(lowerGroup, qIdStr, maxMarks);
+      const discriminationIndex =
+        totalAttempts > 1 ? Number((upperMean - lowerMean).toFixed(2)) : 0;
+
+      let correctCount = 0;
+      for (const r of results) {
+        const item = (r.questionBreakdown || []).find(
+          (qb: any) => qb.questionId?.toString() === qIdStr
+        );
+        if (item?.isCorrect) correctCount++;
+      }
+
+      const difficultyLabel =
+        difficultyIndex > 0.75 ? 'Easy' : difficultyIndex >= 0.3 ? 'Optimal' : 'Hard';
+      const discriminationLabel =
+        discriminationIndex >= 0.35
+          ? 'High'
+          : discriminationIndex >= 0.2
+          ? 'Moderate'
+          : 'Low';
+
+      return {
+        questionNumber: idx + 1,
+        questionId: qIdStr,
+        questionText: qDoc?.text || 'Question',
+        questionType: qDoc?.type || 'mcq',
+        topic: qDoc?.topic || qDoc?.subject || exam.subject,
+        attemptsCount: totalAttempts,
+        correctCount,
+        difficultyIndex,
+        difficultyLabel,
+        discriminationIndex,
+        discriminationLabel,
+      };
+    });
+
+    // Class-wide & Per-Student Topic-wise Weakness Aggregation
+    const classTopicMap = new Map<
+      string,
+      { topic: string; totalEntries: number; correctEntries: number; marksEarned: number; marksMax: number; weakStudents: Set<string> }
+    >();
+
+    const studentTopicWeaknesses = results.map((r) => {
+      const perStudentTopics = new Map<string, { earned: number; max: number; correct: number; total: number }>();
+
+      for (const qb of r.questionBreakdown || []) {
+        const qDoc = questionMap.get(qb.questionId?.toString());
+        const topic = (qb as any).topic || qDoc?.topic || qDoc?.subject || exam.subject;
+
+        const stTopic = perStudentTopics.get(topic) || { earned: 0, max: 0, correct: 0, total: 0 };
+        stTopic.earned += Math.max(0, qb.marksObtained || 0);
+        stTopic.max += qb.maxMarks || 1;
+        stTopic.total += 1;
+        if (qb.isCorrect) stTopic.correct += 1;
+        perStudentTopics.set(topic, stTopic);
+
+        const clsTopic = classTopicMap.get(topic) || {
+          topic,
+          totalEntries: 0,
+          correctEntries: 0,
+          marksEarned: 0,
+          marksMax: 0,
+          weakStudents: new Set<string>(),
+        };
+        clsTopic.totalEntries += 1;
+        if (qb.isCorrect) clsTopic.correctEntries += 1;
+        clsTopic.marksEarned += Math.max(0, qb.marksObtained || 0);
+        clsTopic.marksMax += qb.maxMarks || 1;
+        classTopicMap.set(topic, clsTopic);
+      }
+
+      const topicSummaries = Array.from(perStudentTopics.entries()).map(([topic, data]) => {
+        const accuracyPercent = data.max > 0 ? Math.round((data.earned / data.max) * 100) : 0;
+        if (accuracyPercent < 50) {
+          classTopicMap.get(topic)?.weakStudents.add(r.studentInfo?.email || r._id.toString());
+        }
+        return {
+          topic,
+          accuracyPercent,
+          correct: data.correct,
+          total: data.total,
+        };
+      });
+
+      const weakTopics = topicSummaries
+        .filter((t) => t.accuracyPercent < 60)
+        .sort((a, b) => a.accuracyPercent - b.accuracyPercent);
+
+      return {
+        resultId: r._id,
+        studentName: r.studentInfo?.name || 'Student',
+        studentEmail: r.studentInfo?.email || '',
+        rollNo: r.studentInfo?.rollNo || '',
+        percentage: r.percentage,
+        weakTopics,
+        allTopics: topicSummaries,
+      };
+    });
+
+    const classTopicWeakness = Array.from(classTopicMap.values())
+      .map((t) => {
+        const accuracyPercent = t.marksMax > 0 ? Math.round((t.marksEarned / t.marksMax) * 100) : 0;
+        const masteryLevel: 'weak' | 'moderate' | 'strong' =
+          accuracyPercent < 50 ? 'weak' : accuracyPercent < 75 ? 'moderate' : 'strong';
+        return {
+          topic: t.topic,
+          totalQuestionsAnswered: t.totalEntries,
+          correctCount: t.correctEntries,
+          accuracyPercent,
+          weakStudentCount: t.weakStudents.size,
+          masteryLevel,
+        };
+      })
+      .sort((a, b) => a.accuracyPercent - b.accuracyPercent);
+
+    sendSuccess(res, {
+      examId,
+      examTitle: exam.title,
+      totalAttempts,
+      hasMinimum20Attempts,
+      cohortGroupSize27Pct: groupSize,
+      itemAnalysis,
+      classTopicWeakness,
+      studentTopicWeaknesses,
+    });
   }
 
   static async getStudentAnalytics(req: AuthRequest, res: Response): Promise<void> {
@@ -540,6 +750,25 @@ export class ResultController {
 
     const results = await ExamResult.find({ $or: filterOr }).populate('examId');
 
+    // Resolve topics for historical results that didn't store qb.topic directly
+    const qIdsNeedingTopic: any[] = [];
+    for (const r of results) {
+      for (const qb of r.questionBreakdown || []) {
+        if (!(qb as any).topic && qb.questionId) {
+          qIdsNeedingTopic.push(qb.questionId);
+        }
+      }
+    }
+    const questionTopicMap = new Map<string, string>();
+    if (qIdsNeedingTopic.length > 0) {
+      const qDocs = await Question.find({ _id: { $in: qIdsNeedingTopic } }, 'topic subject');
+      for (const qd of qDocs) {
+        if (qd.topic || qd.subject) {
+          questionTopicMap.set(qd._id.toString(), qd.topic || qd.subject);
+        }
+      }
+    }
+
     // Aggregate topic performance
     const topicStatsMap = new Map<
       string,
@@ -549,7 +778,10 @@ export class ResultController {
     for (const r of results) {
       const examSubject = (r.examId as any)?.subject || 'General';
       for (const q of r.questionBreakdown || []) {
-        const topicName = (q as any).topic || examSubject;
+        const topicName =
+          (q as any).topic ||
+          (q.questionId ? questionTopicMap.get(q.questionId.toString()) : undefined) ||
+          examSubject;
         const current = topicStatsMap.get(topicName) || {
           subject: examSubject,
           correct: 0,

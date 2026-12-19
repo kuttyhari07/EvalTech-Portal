@@ -17,7 +17,9 @@ import {
   Terminal,
   Activity,
   AlertTriangle,
+  Download,
 } from 'lucide-react';
+import { downloadCertificatePdf } from '../../utils/certificatePdf';
 
 export const VerifyCredential: React.FC = () => {
   const { token } = useParams<{ token: string }>();
@@ -218,6 +220,30 @@ export const VerifyCredential: React.FC = () => {
 
             {/* Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() =>
+                  downloadCertificatePdf({
+                    studentName: data.issuedTo || 'Candidate',
+                    rollNo: data.studentRollNo,
+                    examTitle: data.examTitle,
+                    subject: data.subject,
+                    score: data.score,
+                    maxScore: data.maxScore,
+                    percentage: data.percentage,
+                    isPassed: Boolean(data.isPassed),
+                    evaluatedAt: data.evaluatedAt,
+                    verificationToken: token,
+                    verificationUrl: window.location.href,
+                    skillDna: data.skillDna,
+                  })
+                }
+                leftIcon={<Download className="w-4 h-4" />}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white border-none flex-1 sm:flex-none"
+              >
+                Download Certificate PDF
+              </Button>
               <Button
                 type="button"
                 variant="primary"

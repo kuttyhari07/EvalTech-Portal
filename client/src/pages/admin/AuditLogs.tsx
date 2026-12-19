@@ -36,10 +36,10 @@ export const AdminAuditLogs: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs font-mono">
                 <thead>
-                  <tr className="border-b border-pearl-200 text-midnight-600 uppercase font-semibold text-[11px]">
+                    <tr className="border-b border-pearl-200 text-midnight-600 uppercase font-semibold text-[11px]">
                     <th className="py-3 px-4">Action</th>
                     <th className="py-3 px-4">Entity</th>
-                    <th className="py-3 px-4">Actor</th>
+                    <th className="py-3 px-4">Actor & Role</th>
                     <th className="py-3 px-4">IP Address</th>
                     <th className="py-3 px-4">Timestamp</th>
                   </tr>
@@ -49,7 +49,14 @@ export const AdminAuditLogs: React.FC = () => {
                     <tr key={log._id} className="hover:bg-pearl-50/70">
                       <td className="py-3 px-4 font-bold text-indigo-brand">{log.action}</td>
                       <td className="py-3 px-4 text-midnight-900">{log.entity}</td>
-                      <td className="py-3 px-4 text-midnight-700">{log.actorEmail || 'System'}</td>
+                      <td className="py-3 px-4 text-midnight-700">
+                        <span>{log.actorEmail || 'System'}</span>
+                        {log.actorRole && (
+                          <Badge variant="info" className="ml-2 text-[9px] uppercase">
+                            {log.actorRole}
+                          </Badge>
+                        )}
+                      </td>
                       <td className="py-3 px-4 text-midnight-600">{log.ipAddress || '127.0.0.1'}</td>
                       <td className="py-3 px-4 text-midnight-600">
                         {new Date(log.createdAt).toLocaleString()}

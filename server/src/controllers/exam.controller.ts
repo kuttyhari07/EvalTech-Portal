@@ -501,6 +501,14 @@ export class ExamController {
     // Trigger evaluation
     await EvaluationService.evaluateAttempt(attempt._id).catch(() => {});
 
+    await recordAuditLog({
+      req,
+      action: 'EXAM_FORCE_TERMINATED',
+      entity: 'ExamAttempt',
+      entityId: attempt._id.toString(),
+      metadata: { examId: id, studentEmail: attempt.studentInfo?.email, reason },
+    });
+
     sendSuccess(res, null, 'Attempt successfully terminated and submitted for evaluation.');
   }
 

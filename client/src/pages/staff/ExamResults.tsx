@@ -32,9 +32,14 @@ import {
   Printer,
   Radio,
   Activity,
+  FileSpreadsheet,
+  Award,
+  Target,
+  TrendingDown,
 } from 'lucide-react';
 import { LiveExamMonitorModal } from '../../components/proctor/LiveExamMonitorModal';
 import { ThoughtPlaybackModal } from '../../components/exam/ThoughtPlaybackModal';
+import { downloadCertificatePdf } from '../../utils/certificatePdf';
 
 export const StaffExamResults: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -44,6 +49,7 @@ export const StaffExamResults: React.FC = () => {
   const [selectedExamId, setSelectedExamId] = useState<string>(examId || '');
   const [examMeta, setExamMeta] = useState<any>(null);
   const [analytics, setAnalytics] = useState<any>(null);
+  const [itemAnalytics, setItemAnalytics] = useState<any>(null);
   const [results, setResults] = useState<ExamResultItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -80,8 +86,9 @@ export const StaffExamResults: React.FC = () => {
     if (!selectedExamId) return;
     setIsExporting(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('evaltech_auth_token');
       const response = await fetch(`/api/results/exam/${selectedExamId}/export-csv`, {
+        credentials: 'include',
         headers: {
           Authorization: token ? `Bearer ${token}` : '',
         },
@@ -106,6 +113,51 @@ export const StaffExamResults: React.FC = () => {
     }
   };
 
+  const handleExportGoogleSheets = async () => {
+    if (!results || results.length === 0) return;
+
+    const headers = [
+      'Rank',
+      'Student Name',
+      'Roll Number',
+      'Email',
+      'Total Marks',
+      'Max Marks',
+      'Percentage (%)',
+      'Status',
+      'Coding Marks',
+      'Submitted At',
+    ];
+
+    const tsvRows = results.map((r, idx) =>
+      [
+        idx + 1,
+        r.studentInfo?.name || 'Student',
+        r.studentInfo?.rollNo || '-',
+        r.studentInfo?.email || '-',
+        r.totalScore,
+        r.maxScore,
+        `${r.percentage}%`,
+        r.isPassed ? 'PASSED' : 'FAILED',
+        r.programmingScore || 0,
+        new Date(r.evaluatedAt).toLocaleString(),
+      ]
+        .map((cell) => String(cell).replace(/\t|\n|\r/g, ' '))
+        .join('\t')
+    );
+
+    const tsvContent = [headers.join('\t'), ...tsvRows].join('\n');
+    try {
+      await navigator.clipboard.writeText(tsvContent);
+    } catch {
+      // Clipboard may be restricted in headless contexts
+    }
+
+    window.open('https://sheets.new', '_blank', 'noopener,noreferrer');
+    setActionSuccess('Copied results table for Google Sheets — press Ctrl+V inside the opened Sheet!');
+    setTimeout(() => setActionSuccess(null), 5000);
+  };
+
   useEffect(() => {
     api.get('/exams').then((res) => {
       const list = res.data?.data || [];
@@ -120,10 +172,14 @@ export const StaffExamResults: React.FC = () => {
     if (!id) return;
     setLoading(true);
     try {
-      const res = await api.get(`/results/exam/${id}`);
+      const [res, analyticsRes] = await Promise.all([
+        api.get(`/results/exam/${id}`),
+        api.get(`/results/exam/${id}/analytics`).catch(() => ({ data: { data: null } })),
+      ]);
       setExamMeta(res.data?.data?.exam);
       setAnalytics(res.data?.data?.analytics);
       setResults(res.data?.data?.results || []);
+      setItemAnalytics(analyticsRes.data?.data || null);
     } finally {
       setLoading(false);
     }
@@ -381,6 +437,14 @@ export const StaffExamResults: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
+                  leftIcon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />}
+                  onClick={handleExportGoogleSheets}
+                >
+                  Google Sheets
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   leftIcon={<Printer className="w-3.5 h-3.5 text-midnight-600" />}
                   onClick={() => window.print()}
                 >
@@ -479,6 +543,165 @@ export const StaffExamResults: React.FC = () => {
             </CardContent>
           </Card>
 
+          {/* R3: Per-Question Difficulty & Discrimination Index + Class Topic-Wise Weakness */}
+          {itemAnalytics && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Item Analysis Card */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Target className="w-4 h-4 text-indigo-brand" />
+                        Per-Question Item Analysis
+                      </CardTitle>
+                      <CardDescription>
+                        Difficulty Index (p) &amp; Kelley 27% Discrimination Index (D)
+                      </CardDescription>
+                    </div>
+                    <Badge variant={itemAnalytics.hasMinimum20Attempts ? 'success' : 'warning'}>
+                      {itemAnalytics.totalAttempts} Attempts {itemAnalytics.hasMinimum20Attempts ? '(≥20 Verified)' : '(<20 Preview)'}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="overflow-x-auto max-h-72">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="border-b border-pearl-200 text-midnight-600 uppercase font-semibold sticky top-0 bg-white">
+                        <tr>
+                          <th className="py-2 px-2">Q#</th>
+                          <th className="py-2 px-2">Topic</th>
+                          <th className="py-2 px-2 text-center">Difficulty (p)</th>
+                          <th className="py-2 px-2 text-center">Discrimination (D)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-pearl-100">
+                        {(itemAnalytics.itemAnalysis || []).map((item: any) => (
+                          <tr key={item.questionId} className="hover:bg-pearl-50">
+                            <td className="py-2 px-2 font-mono font-bold text-midnight-900">
+                              Q{item.questionNumber}
+                            </td>
+                            <td className="py-2 px-2 text-midnight-700 max-w-[160px] truncate" title={item.questionText}>
+                              {item.topic}
+                            </td>
+                            <td className="py-2 px-2 text-center">
+                              <span className="font-mono font-bold mr-1.5">{item.difficultyIndex}</span>
+                              <Badge
+                                variant={
+                                  item.difficultyLabel === 'Optimal'
+                                    ? 'success'
+                                    : item.difficultyLabel === 'Easy'
+                                    ? 'info'
+                                    : 'danger'
+                                }
+                                className="text-[9px]"
+                              >
+                                {item.difficultyLabel}
+                              </Badge>
+                            </td>
+                            <td className="py-2 px-2 text-center">
+                              <span className="font-mono font-bold mr-1.5">{item.discriminationIndex}</span>
+                              <Badge
+                                variant={
+                                  item.discriminationLabel === 'High'
+                                    ? 'success'
+                                    : item.discriminationLabel === 'Moderate'
+                                    ? 'warning'
+                                    : 'danger'
+                                }
+                                className="text-[9px]"
+                              >
+                                {item.discriminationLabel}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Class & Student Topic-Wise Weakness Report */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <TrendingDown className="w-4 h-4 text-rose-500" />
+                    Class &amp; Student Topic Weakness Report
+                  </CardTitle>
+                  <CardDescription>
+                    Sorted weakest-first across all students in this exam
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                    {(itemAnalytics.classTopicWeakness || []).map((t: any, idx: number) => (
+                      <div key={idx} className="p-2.5 rounded-lg bg-pearl-50 border border-pearl-200 space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-midnight-900">{t.topic}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-midnight-600">
+                              {t.weakStudentCount} weak student{t.weakStudentCount === 1 ? '' : 's'}
+                            </span>
+                            <Badge
+                              variant={
+                                t.masteryLevel === 'strong'
+                                  ? 'success'
+                                  : t.masteryLevel === 'moderate'
+                                  ? 'warning'
+                                  : 'danger'
+                              }
+                              className="text-[10px]"
+                            >
+                              {t.accuracyPercent}%
+                            </Badge>
+                          </div>
+                        </div>
+                        <div className="w-full bg-pearl-200 rounded-full h-1.5 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              t.masteryLevel === 'strong'
+                                ? 'bg-emerald-500'
+                                : t.masteryLevel === 'moderate'
+                                ? 'bg-amber-500'
+                                : 'bg-rose-500'
+                            }`}
+                            style={{ width: `${t.accuracyPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {itemAnalytics.studentTopicWeaknesses?.length > 0 && (
+                    <div className="pt-2 border-t border-pearl-200">
+                      <span className="text-[11px] font-bold uppercase text-midnight-600 block mb-1.5">
+                        Per-Student Weak Topics (&lt;60%)
+                      </span>
+                      <div className="max-h-28 overflow-y-auto space-y-1 text-[11px]">
+                        {itemAnalytics.studentTopicWeaknesses.map((st: any) => (
+                          <div
+                            key={st.resultId}
+                            className="flex items-center justify-between px-2 py-1 rounded bg-white border border-pearl-200"
+                          >
+                            <span className="font-semibold text-midnight-900 truncate mr-2">
+                              {st.studentName} ({st.percentage}%)
+                            </span>
+                            <span className="text-rose-700 font-medium truncate">
+                              {st.weakTopics?.length > 0
+                                ? st.weakTopics.map((w: any) => `${w.topic} (${w.accuracyPercent}%)`).join(', ')
+                                : 'No weak topics'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
           {/* Submissions Roster Table */}
           <Card>
             <CardHeader>
@@ -548,6 +771,31 @@ export const StaffExamResults: React.FC = () => {
                                 Playback
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leftIcon={<Award className="w-3.5 h-3.5 text-emerald-600" />}
+                              onClick={() =>
+                                downloadCertificatePdf({
+                                  studentName: res.studentInfo?.name || 'Candidate',
+                                  rollNo: res.studentInfo?.rollNo,
+                                  examTitle: examMeta?.title || 'EvalTech Assessment',
+                                  score: res.totalScore,
+                                  maxScore: res.maxScore,
+                                  percentage: res.percentage,
+                                  isPassed: Boolean(res.isPassed),
+                                  evaluatedAt: res.evaluatedAt,
+                                  verificationToken: (res as any).portfolioToken,
+                                  verificationUrl: (res as any).portfolioToken
+                                    ? `${window.location.origin}/verify-credential/${(res as any).portfolioToken}`
+                                    : undefined,
+                                })
+                              }
+                              title="Download Certificate PDF"
+                              className="text-xs text-emerald-700 hover:text-emerald-900"
+                            >
+                              PDF
+                            </Button>
                             <Button
                               variant="outline"
                               size="sm"

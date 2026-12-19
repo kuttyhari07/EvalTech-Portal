@@ -28,6 +28,7 @@ import {
   Download,
   ExternalLink,
 } from 'lucide-react';
+import { downloadCertificatePdf } from '../../utils/certificatePdf';
 
 export const StudentResultView: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -394,8 +395,35 @@ export const StudentResultView: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Action buttons: GitHub Portfolio & LinkedIn */}
+                    {/* Action buttons: Certificate PDF, GitHub Portfolio & LinkedIn */}
                     <div className="flex flex-wrap items-center gap-2 pt-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() =>
+                          downloadCertificatePdf({
+                            studentName: result.student?.name || 'Candidate',
+                            rollNo: result.student?.rollNo,
+                            examTitle: result.examTitle,
+                            subject: result.examSubject,
+                            score: result.totalScore,
+                            maxScore: result.maxScore,
+                            percentage: result.percentage,
+                            isPassed: Boolean(result.isPassed),
+                            evaluatedAt: result.evaluatedAt,
+                            verificationToken: result.portfolioToken,
+                            verificationUrl: result.portfolioToken
+                              ? `${window.location.origin}/verify-credential/${result.portfolioToken}`
+                              : undefined,
+                            skillDna: result.skillDna,
+                          })
+                        }
+                        leftIcon={<Download className="w-3.5 h-3.5" />}
+                        className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                      >
+                        Certificate PDF
+                      </Button>
                       <Button
                         type="button"
                         variant="primary"

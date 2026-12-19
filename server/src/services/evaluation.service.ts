@@ -215,6 +215,7 @@ export class EvaluationService {
         questionId: question._id,
         questionText: question.text,
         questionType: question.type,
+        topic: question.topic || question.subject || exam.subject,
         studentAnswer: studentVal,
         correctAnswer: (question.type === QUESTION_TYPES.PROGRAMMING || question.type === QUESTION_TYPES.DEBUGGING) ? undefined : question.correctAnswers,
         marksObtained,

@@ -4,6 +4,7 @@ export interface IQuestionResult {
   questionId: mongoose.Types.ObjectId;
   questionText: string;
   questionType: string;
+  topic?: string;
   studentAnswer: any;
   correctAnswer: any;
   marksObtained: number;
@@ -73,6 +74,7 @@ const questionResultSchema = new Schema<IQuestionResult>(
     questionId: { type: Schema.Types.ObjectId, ref: 'Question', required: true },
     questionText: { type: String, required: true },
     questionType: { type: String, required: true },
+    topic: { type: String },
     studentAnswer: { type: Schema.Types.Mixed },
     correctAnswer: { type: Schema.Types.Mixed },
     marksObtained: { type: Number, required: true, default: 0 },

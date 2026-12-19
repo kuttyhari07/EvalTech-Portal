@@ -116,6 +116,14 @@ export class QuestionController {
       return;
     }
 
+    await recordAuditLog({
+      req,
+      action: 'QUESTION_UPDATE',
+      entity: 'Question',
+      entityId: question._id.toString(),
+      metadata: { subject: question.subject, type: question.type },
+    });
+
     sendSuccess(res, question, 'Question updated successfully.');
   }
 
@@ -129,6 +137,14 @@ export class QuestionController {
 
     // Unlink from any question bank
     await QuestionBank.updateMany({ questionIds: id }, { $pull: { questionIds: id } });
+
+    await recordAuditLog({
+      req,
+      action: 'QUESTION_DELETE',
+      entity: 'Question',
+      entityId: id,
+      metadata: { subject: question.subject, type: question.type },
+    });
 
     sendSuccess(res, null, 'Question deleted successfully.');
   }
@@ -192,6 +208,14 @@ export class QuestionController {
       );
     }
 
+    await recordAuditLog({
+      req,
+      action: 'QUESTION_BANK_CREATE',
+      entity: 'QuestionBank',
+      entityId: bank._id.toString(),
+      metadata: { title: bank.title, subject: bank.subject },
+    });
+
     sendSuccess(res, bank, 'Question bank created successfully.', 201);
   }
 
@@ -210,6 +234,14 @@ export class QuestionController {
       return;
     }
 
+    await recordAuditLog({
+      req,
+      action: 'QUESTION_BANK_UPDATE',
+      entity: 'QuestionBank',
+      entityId: bank._id.toString(),
+      metadata: { title: bank.title },
+    });
+
     sendSuccess(res, bank, 'Question bank updated successfully.');
   }
 
@@ -224,6 +256,14 @@ export class QuestionController {
 
     // Unset questionBankId from questions (questions themselves are kept)
     await Question.updateMany({ questionBankId: id }, { $unset: { questionBankId: 1 } });
+
+    await recordAuditLog({
+      req,
+      action: 'QUESTION_BANK_DELETE',
+      entity: 'QuestionBank',
+      entityId: id,
+      metadata: { title: bank.title },
+    });
 
     sendSuccess(res, null, 'Question bank removed.');
   }
