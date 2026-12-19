@@ -851,6 +851,7 @@ export const useAIProctor = ({
       if (!video || video.readyState < 2 || video.paused || !curAttemptId || !curToken) return;
 
       try {
+        if (!video.videoWidth || !video.videoHeight) return;
         if (!snapshotCanvas) {
           snapshotCanvas = document.createElement('canvas');
           snapshotCanvas.width = 320;
@@ -860,6 +861,7 @@ export const useAIProctor = ({
         if (!ctx) return;
         ctx.drawImage(video, 0, 0, 320, 240);
         const imageData = snapshotCanvas.toDataURL('image/jpeg', 0.55);
+        if (!imageData || imageData.length < 50) return;
 
         api
           .post(`/attempts/${curAttemptId}/snapshot`, {

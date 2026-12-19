@@ -12,15 +12,15 @@ export class AIAdvancedController {
   static async generateSocraticViva(req: Request, res: Response): Promise<void> {
     const { problemTitle, problemStatement, studentCode, language } = req.body;
 
-    if (!studentCode || !problemStatement) {
-      sendError(res, 'Student code and problem statement are required', 400);
+    if (!studentCode) {
+      sendError(res, 'Student code is required', 400);
       return;
     }
 
     try {
       const questions = await AIAdvancedService.generateSocraticViva(
         problemTitle || 'Programming Task',
-        problemStatement,
+        problemStatement || problemTitle || 'Programming Task',
         studentCode,
         language || 'python'
       );
@@ -74,15 +74,15 @@ export class AIAdvancedController {
   static async runMutationTest(req: Request, res: Response): Promise<void> {
     const { problemTitle, problemStatement, studentCode, language, sampleInputs } = req.body;
 
-    if (!studentCode || !problemStatement) {
-      sendError(res, 'Code and problem statement are required for mutation test', 400);
+    if (!studentCode) {
+      sendError(res, 'Code is required for mutation test', 400);
       return;
     }
 
     try {
       const mutation = await AIAdvancedService.generateAdversarialMutation(
         problemTitle || 'Problem',
-        problemStatement,
+        problemStatement || problemTitle || 'Programming Problem',
         studentCode,
         language || 'python',
         sampleInputs || []

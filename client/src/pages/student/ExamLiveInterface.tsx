@@ -699,8 +699,12 @@ export const StudentExamLive: React.FC = () => {
       if (session?.exam?.enableMutationTesting && code.trim().length > 30) {
         api
           .post('/ai-advanced/mutation-test', {
-            problemTitle: currentQ.programmingDetails?.title || 'Challenge',
-            problemStatement: currentQ.programmingDetails?.problemStatement || '',
+            problemTitle: currentQ.programmingDetails?.title || currentQ.title || 'Challenge',
+            problemStatement:
+              currentQ.programmingDetails?.problemStatement ||
+              currentQ.text ||
+              currentQ.programmingDetails?.title ||
+              'Programming Challenge',
             studentCode: code,
             language: lang,
           })
@@ -783,8 +787,15 @@ export const StudentExamLive: React.FC = () => {
           codeDrafts[q.id]
       );
       if (codingQ) {
-        setIsVivaModalOpen(true);
-        return;
+        const activeLang = selectedLanguage[codingQ.id] || 'python';
+        const activeCode =
+          codeDrafts[codingQ.id]?.[activeLang] ||
+          Object.values(codeDrafts[codingQ.id] || {}).find((c) => Boolean(c && c.trim())) ||
+          '';
+        if (activeCode.trim().length > 0) {
+          setIsVivaModalOpen(true);
+          return;
+        }
       }
     }
 
@@ -1616,13 +1627,18 @@ export const StudentExamLive: React.FC = () => {
       )}
 
       {/* 🎙️ Feature 1: AI Socratic Viva Code Defense Modal */}
-      {session?.exam?.enableSocraticViva && (
+      {session?.exam?.enableSocraticViva && isVivaModalOpen && vivaCode.trim().length > 0 && (
         <SocraticVivaModal
           isOpen={isVivaModalOpen}
           onComplete={handleFinalSubmit}
           attemptId={attemptId || ''}
-          problemTitle={primaryCodingQ?.programmingDetails?.title || 'Programming Challenge'}
-          problemStatement={primaryCodingQ?.programmingDetails?.problemStatement || ''}
+          problemTitle={primaryCodingQ?.programmingDetails?.title || primaryCodingQ?.title || 'Programming Challenge'}
+          problemStatement={
+            primaryCodingQ?.programmingDetails?.problemStatement ||
+            primaryCodingQ?.text ||
+            primaryCodingQ?.programmingDetails?.title ||
+            'Programming Challenge'
+          }
           studentCode={vivaCode}
           language={vivaLang}
         />

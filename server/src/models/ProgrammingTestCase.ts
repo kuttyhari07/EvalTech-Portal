@@ -20,7 +20,7 @@ const programmingTestCaseSchema = new Schema<IProgrammingTestCase>(
     questionId: { type: Schema.Types.ObjectId, ref: 'Question', required: true, index: true },
     programmingQuestionId: { type: Schema.Types.ObjectId, ref: 'ProgrammingQuestion', index: true },
     input: { type: String, default: '' },
-    expectedOutput: { type: String, required: true },
+    expectedOutput: { type: String, default: '' },
     isHidden: { type: Boolean, default: false, index: true },
     isSample: { type: Boolean, default: false, index: true },
     weight: { type: Number, required: true, default: 1 },

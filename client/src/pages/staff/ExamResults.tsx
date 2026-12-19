@@ -167,8 +167,9 @@ export const StaffExamResults: React.FC = () => {
 
   const handleSaveGradeForQuestion = async (questionId: string, defaultMarks: number, defaultFeedback = '') => {
     if (!activeGradingResult) return;
-    const marksToSave =
+    const rawMarks =
       draftMarksMap[questionId] !== undefined ? draftMarksMap[questionId] : defaultMarks;
+    const marksToSave = Number.isFinite(Number(rawMarks)) ? Number(rawMarks) : 0;
     const feedbackToSave =
       draftFeedbackMap[questionId] !== undefined ? draftFeedbackMap[questionId] : defaultFeedback;
 

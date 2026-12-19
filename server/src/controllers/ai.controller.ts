@@ -89,7 +89,7 @@ export class AIController {
       creatorId: userId,
       organizationId,
       title: q.title || 'Coding Problem',
-      problemStatement: q.problemStatement || q.title || '',
+      problemStatement: q.problemStatement || q.title || 'Solve the coding problem.',
       problemDescriptionMarkdown: q.problemDescriptionMarkdown || q.problemStatement || '',
       inputFormat: q.inputFormat || '',
       outputFormat: q.outputFormat || '',
