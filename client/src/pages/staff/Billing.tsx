@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { openRazorpayCheckout } from '../../utils/razorpay';
-import { Subscription, SubscriptionPlan, CapacityCheck } from '../../types';
+import { SubscriptionPlan, CapacityCheck } from '../../types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -14,7 +14,6 @@ import {
   Zap,
   ArrowRight,
   ShieldCheck,
-  Calendar,
   AlertTriangle,
   Sparkles,
   Brain,
@@ -36,7 +35,6 @@ import {
 
 export const StaffBilling: React.FC = () => {
   const { user } = useAuth();
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [capacity, setCapacity] = useState<CapacityCheck | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
@@ -63,7 +61,6 @@ export const StaffBilling: React.FC = () => {
         api.get('/subscriptions/plans'),
       ]);
 
-      setSubscription(subRes.data?.data?.subscription || null);
       setCapacity(subRes.data?.data?.capacity || null);
       setPayments(subRes.data?.data?.paymentHistory || []);
       setPlans(plansRes.data?.data || []);
@@ -236,8 +233,6 @@ export const StaffBilling: React.FC = () => {
 
   if (loading) return <LoadingSkeleton count={4} className="h-32" />;
 
-  const isProOrOrg = capacity?.tier === 'pro' || capacity?.tier === 'organization';
-
   return (
     <div className="space-y-8 animate-fadeIn pb-12">
       {/* Header */}
@@ -291,90 +286,6 @@ export const StaffBilling: React.FC = () => {
             Dismiss
           </button>
         </div>
-      )}
-
-      {/* Active Plan Overview Card */}
-      {capacity && (
-        <Card className="bg-gradient-to-r from-midnight-950 via-midnight-900 to-indigo-950 text-white border-none shadow-glow rounded-3xl overflow-hidden relative">
-          <div className="absolute top-0 right-0 -mt-12 -mr-12 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-          <CardContent className="pt-6 pb-6 relative z-10">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-              {/* Left Column: Plan Meta */}
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="purple" className="bg-white/10 text-indigo-glow border-none uppercase font-mono tracking-wider">
-                    {capacity.tier === 'organization'
-                      ? 'Campus Enterprise'
-                      : capacity.tier === 'pro'
-                      ? 'Pro Educator Tier'
-                      : capacity.tier === 'plus'
-                      ? 'On-Demand Pass Tier'
-                      : 'Free Explorer Tier'}
-                  </Badge>
-                  <span className="text-[11px] text-emerald-400 font-bold flex items-center gap-1 font-mono">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Active Status
-                  </span>
-                </div>
-                <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-2">
-                  <Infinity className="w-7 h-7 text-indigo-300" />
-                  Unlimited Student Seats
-                </h3>
-                <div className="pt-1">
-                  {isProOrOrg ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-indigo-300 font-mono font-bold bg-indigo-500/20 px-2.5 py-1 rounded-lg border border-indigo-400/30">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      UNLIMITED Next-Gen AI Exams & Proctoring Active
-                    </span>
-                  ) : capacity.tier === 'plus' ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-amber-300 font-mono font-bold bg-amber-500/20 px-2.5 py-1 rounded-lg border border-amber-400/30">
-                      <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      On-Demand AI Exam Passes Active
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-pearl-200 font-mono bg-white/10 px-2.5 py-1 rounded-lg border border-white/15">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      Free Explorer: 2 Next-Gen AI Exams / mo (Unlimited standard exams)
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Middle Column: Active Cohort Insights */}
-              <div className="space-y-2 p-4 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-                <span className="text-[11px] font-mono text-pearl-300 block uppercase">
-                  Active Enrollment Footprint
-                </span>
-                <div className="text-xl font-extrabold text-white font-mono flex items-center gap-2">
-                  <Users className="w-5 h-5 text-indigo-glow" />
-                  <span>{capacity.currentUsage} Candidates Enrolled</span>
-                </div>
-                <p className="text-[11px] text-pearl-300 leading-relaxed">
-                  No artificial student restrictions. You can host examinations for classes of any size without seat overage charges.
-                </p>
-              </div>
-
-              {/* Right Column: Renewal & Subscription Status */}
-              <div className="text-left md:text-right space-y-1">
-                <span className="text-[10px] uppercase font-bold text-pearl-400 font-mono block">
-                  Current Billing Cycle
-                </span>
-                <span className="text-sm font-semibold text-white flex items-center md:justify-end gap-1.5 font-mono">
-                  <Calendar className="w-4 h-4 text-indigo-glow" />
-                  {subscription?.currentPeriodEnd
-                    ? new Date(subscription.currentPeriodEnd).toLocaleDateString(undefined, {
-                        year: 'numeric',
-                        month: 'short',
-                        day: 'numeric',
-                      })
-                    : 'Active Lifetime'}
-                </span>
-                <span className="text-[11px] text-indigo-300 font-mono block">
-                  Auto-renews: {subscription?.autoRenew ? 'Enabled' : 'Disabled'}
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       )}
 
       {/* Available Plans Upgrade Grid */}

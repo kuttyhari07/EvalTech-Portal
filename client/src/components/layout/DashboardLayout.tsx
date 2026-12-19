@@ -1,12 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
-import { CapacityCheck } from '../../types';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import {
-  GraduationCap,
   LayoutDashboard,
   BookOpen,
   Users,
@@ -17,13 +14,10 @@ import {
   Settings,
   Shield,
   Building2,
-  FileText,
   LogOut,
   Menu,
   X,
-  Bell,
   Sparkles,
-  ChevronRight,
   UserCheck,
 } from 'lucide-react';
 
@@ -32,21 +26,6 @@ export const DashboardLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [capacity, setCapacity] = useState<CapacityCheck | null>(null);
-
-  useEffect(() => {
-    // Fetch live capacity stats for staff and org admins
-    if (user?.role === 'staff' || user?.role === 'org_admin') {
-      api
-        .get(user.role === 'org_admin' ? '/organizations/my-org' : '/subscriptions/my-subscription')
-        .then((res) => {
-          if (res.data?.data?.capacity) {
-            setCapacity(res.data.data.capacity);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [user, location.pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -95,10 +74,6 @@ export const DashboardLayout: React.FC = () => {
     if (role === 'org_admin') return 'purple';
     return 'info';
   };
-
-  const capacityUsagePercent = capacity
-    ? Math.min(100, Math.round((capacity.currentUsage / (capacity.maxCapacity || 1)) * 100))
-    : 0;
 
   return (
     <div className="min-h-screen bg-pearl-50 flex flex-col lg:flex-row">
@@ -172,39 +147,6 @@ export const DashboardLayout: React.FC = () => {
               );
             })}
           </div>
-
-          {/* Student Capacity Meter (for Staff and Org Admins) */}
-          {capacity && user?.role !== 'super_admin' && (
-            <div className="mt-8 p-3.5 rounded-xl bg-midnight-900/90 border border-midnight-800 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-pearl-200">Student Capacity</span>
-                <span className="text-[11px] font-mono font-bold text-indigo-glow">
-                  {capacity.currentUsage} / {capacity.maxCapacity}
-                </span>
-              </div>
-              <div className="w-full bg-midnight-800 rounded-full h-2 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    capacityUsagePercent >= 90
-                      ? 'bg-rose-500'
-                      : capacityUsagePercent >= 75
-                      ? 'bg-amber-400'
-                      : 'bg-indigo-brand'
-                  }`}
-                  style={{ width: `${capacityUsagePercent}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-pearl-300/80">
-                <span className="capitalize">{capacity.tier} Plan</span>
-                <Link
-                  to={user?.role === 'org_admin' ? '/org/billing' : '/staff/billing'}
-                  className="text-electric-blue hover:text-indigo-glow font-bold flex items-center gap-1"
-                >
-                  Upgrade <ChevronRight className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* User Card & Logout */}
