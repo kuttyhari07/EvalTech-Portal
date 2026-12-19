@@ -10,6 +10,17 @@ import { LocalSandboxProvider } from './localSandbox.provider';
 
 export class CompilerService {
   private static provider: IExecutionProvider | null = null;
+  private static cloudFallbackProvider: Judge0Provider | null = null;
+
+  private static getCloudFallbackProvider(): Judge0Provider {
+    if (!this.cloudFallbackProvider) {
+      const fallbackUrl = config.JUDGE0_API_KEY
+        ? config.JUDGE0_API_URL
+        : 'https://ce.judge0.com';
+      this.cloudFallbackProvider = new Judge0Provider(fallbackUrl);
+    }
+    return this.cloudFallbackProvider;
+  }
 
   static getProvider(): IExecutionProvider {
     if (!this.provider) {
@@ -91,6 +102,20 @@ export class CompilerService {
     }
 
     const provider = this.getProvider();
-    return await provider.execute(request);
+    const result = await provider.execute(request);
+
+    // If local sandbox lacks a compiler/runtime (e.g., Java JDK / GCC on Render cloud), fallback to Judge0 CE
+    if (
+      config.COMPILER_PROVIDER !== 'judge0' &&
+      result.verdict === CODE_VERDICTS.INTERNAL_EVALUATION_ERROR &&
+      /not available in execution sandbox/i.test(result.stderr || '')
+    ) {
+      const fallbackResult = await this.getCloudFallbackProvider().execute(request);
+      if (fallbackResult.verdict !== CODE_VERDICTS.INTERNAL_EVALUATION_ERROR) {
+        return fallbackResult;
+      }
+    }
+
+    return result;
   }
 }

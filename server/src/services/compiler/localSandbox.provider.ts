@@ -13,7 +13,7 @@ function checkCommandAvailable(cmd: string): Promise<boolean> {
       const child = spawn(cmd, ['--version'], {
         shell: false,
         stdio: 'ignore',
-        timeout: 2000,
+        timeout: 5000,
       });
       child.on('error', () => resolve(false));
       child.on('close', (code) => resolve(code === 0 || code === 1)); // Some tools exit with 0 or 1 on --version
@@ -357,9 +357,13 @@ export class LocalSandboxProvider implements IExecutionProvider {
       };
     }
 
-    // Replace class name if necessary or enforce Main.java
+    // Ensure public class matches Main.java if candidate used another class name
+    let javaSource = req.sourceCode;
+    if (!/\bclass\s+Main\b/.test(javaSource)) {
+      javaSource = javaSource.replace(/\bpublic\s+class\s+[A-Za-z_]\w*/, 'public class Main');
+    }
     const srcPath = path.join(tempDir, 'Main.java');
-    await fs.promises.writeFile(srcPath, req.sourceCode, 'utf-8');
+    await fs.promises.writeFile(srcPath, javaSource, 'utf-8');
 
     // Compile
     const compileRes = await this.runProcess('javac', ['Main.java'], tempDir, env, '', 10000);

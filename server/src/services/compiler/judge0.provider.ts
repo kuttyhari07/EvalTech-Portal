@@ -12,6 +12,11 @@ const JUDGE0_LANGUAGE_IDS: Record<ProgrammingLanguage, number> = {
 
 export class Judge0Provider implements IExecutionProvider {
   name = 'Judge0 Code Execution Service';
+  private apiUrl: string;
+
+  constructor(customApiUrl?: string) {
+    this.apiUrl = (customApiUrl || config.JUDGE0_API_URL || 'https://ce.judge0.com').replace(/\/$/, '');
+  }
 
   private getHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
@@ -19,10 +24,10 @@ export class Judge0Provider implements IExecutionProvider {
       Accept: 'application/json',
     };
 
-    if (config.JUDGE0_API_KEY) {
+    if (config.JUDGE0_API_KEY && this.apiUrl.includes('rapidapi')) {
       headers['X-RapidAPI-Key'] = config.JUDGE0_API_KEY;
       try {
-        const url = new URL(config.JUDGE0_API_URL);
+        const url = new URL(this.apiUrl);
         headers['X-RapidAPI-Host'] = url.host;
       } catch {
         headers['X-RapidAPI-Host'] = 'judge0-ce.p.rapidapi.com';
@@ -42,7 +47,7 @@ export class Judge0Provider implements IExecutionProvider {
     supportedLanguages: ProgrammingLanguage[];
   }> {
     try {
-      const response = await fetch(`${config.JUDGE0_API_URL}/about`, {
+      const response = await fetch(`${this.apiUrl}/about`, {
         method: 'GET',
         headers: this.getHeaders(),
       });
@@ -87,16 +92,21 @@ export class Judge0Provider implements IExecutionProvider {
       };
     }
 
+    let sourceCode = request.sourceCode;
+    if (request.language === PROGRAMMING_LANGUAGES.JAVA && !/\bclass\s+Main\b/.test(sourceCode)) {
+      sourceCode = sourceCode.replace(/\bpublic\s+class\s+[A-Za-z_]\w*/, 'public class Main');
+    }
+
     const payload: any = {
       language_id: langId,
-      source_code: Buffer.from(request.sourceCode).toString('base64'),
+      source_code: Buffer.from(sourceCode).toString('base64'),
       stdin: Buffer.from(request.stdin || '').toString('base64'),
-      cpu_time_limit: Math.max(1, request.timeLimitSeconds || 2),
-      memory_limit: Math.max(16384, (request.memoryLimitMb || 256) * 1024),
+      cpu_time_limit: Math.min(10, Math.max(1, request.timeLimitSeconds || 2)),
+      memory_limit: Math.min(512000, Math.max(16384, (request.memoryLimitMb || 256) * 1024)),
     };
 
     try {
-      const url = `${config.JUDGE0_API_URL}/submissions?base64_encoded=true&wait=true`;
+      const url = `${this.apiUrl}/submissions?base64_encoded=true&wait=true`;
       const response = await fetch(url, {
         method: 'POST',
         headers: this.getHeaders(),
