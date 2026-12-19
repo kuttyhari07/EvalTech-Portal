@@ -8,38 +8,118 @@ import {
   IQuestionResult,
   CodeSubmission,
 } from '../models';
-import { QUESTION_TYPES, CODE_VERDICTS } from '../constants';
+import { QUESTION_TYPES } from '../constants';
 import { EmailService } from './email.service';
+import { createGroupBatchLoader, createBulkWriteCoalescer } from '../utils/batchCoalescer';
+
+const loadAnswersByAttemptBatch = createGroupBatchLoader<any>('attemptId', (attemptIds) =>
+  StudentAnswer.find({ attemptId: { $in: attemptIds } })
+    .select('attemptId questionId answerValue isEvaluated marksAwarded teacherFeedback')
+    .lean()
+);
+
+const coalesceExamResultBulkWrite = createBulkWriteCoalescer<any>(async (ops) => {
+  await ExamResult.collection.bulkWrite(ops, { ordered: false });
+});
+
+// Short-lived question bank cache keyed by examId + sorted question IDs for concurrent submit bursts
+const examQuestionsCache = new Map<string, { promise: Promise<any[]>; cachedAt: number }>();
+const QUESTIONS_CACHE_TTL_MS = 5000;
+
+async function getCachedQuestions(cacheKey: string, questionIds: any[]): Promise<any[]> {
+  const now = Date.now();
+  const cached = examQuestionsCache.get(cacheKey);
+  if (cached && now - cached.cachedAt < QUESTIONS_CACHE_TTL_MS) {
+    return cached.promise;
+  }
+  const promise = Question.find({ _id: { $in: questionIds } })
+    .lean()
+    .catch((err) => {
+      examQuestionsCache.delete(cacheKey);
+      throw err;
+    });
+  examQuestionsCache.set(cacheKey, { promise, cachedAt: now });
+  return promise;
+}
 
 export class EvaluationService {
+  static async prefetchStudentAnswers(attemptId: string | mongoose.Types.ObjectId): Promise<any[]> {
+    return StudentAnswer.find({ attemptId })
+      .select('questionId answerValue isEvaluated marksAwarded teacherFeedback')
+      .lean();
+  }
+
+  static async prefetchStudentAnswersCoalesced(
+    attemptId: string | mongoose.Types.ObjectId
+  ): Promise<any[]> {
+    return loadAnswersByAttemptBatch(attemptId);
+  }
+
   /**
    * Evaluates an exam attempt, grades all objective questions and programming submissions,
    * calculates score and percentage, and generates/updates ExamResult.
    */
-  static async evaluateAttempt(attemptId: string | mongoose.Types.ObjectId): Promise<any> {
-    const attempt = await ExamAttempt.findById(attemptId);
+  static async evaluateAttempt(
+    attemptId: string | mongoose.Types.ObjectId,
+    preloaded?: {
+      attempt?: any;
+      exam?: any;
+      studentAnswers?: any[];
+      asyncEmail?: boolean;
+      deferAnswerSync?: boolean;
+    }
+  ): Promise<any> {
+    const attempt = preloaded?.attempt || (await ExamAttempt.findById(attemptId).lean());
     if (!attempt) {
       throw new Error(`Attempt not found: ${attemptId}`);
     }
 
-    const exam = await Exam.findById(attempt.examId);
+    const exam = preloaded?.exam || (await Exam.findById(attempt.examId).lean());
     if (!exam) {
       throw new Error(`Exam not found: ${attempt.examId}`);
     }
 
-    // Fetch all student answers for this attempt
-    const studentAnswers = await StudentAnswer.find({ attemptId: attempt._id });
+    const questionIds = (exam.questions || []).map((q: any) => q.questionId);
+    const qCacheKey = `${exam._id.toString()}:${questionIds.map((q: any) => q.toString()).join(',')}`;
+
+    // Fetch answers (or reuse preloaded) and cached questions concurrently in lean mode
+    const [studentAnswers, questions] = await Promise.all([
+      preloaded?.studentAnswers
+        ? Promise.resolve(preloaded.studentAnswers)
+        : this.prefetchStudentAnswers(attempt._id),
+      getCachedQuestions(qCacheKey, questionIds),
+    ]);
+
     const answerMap = new Map<string, any>();
     for (const ans of studentAnswers) {
       answerMap.set(ans.questionId.toString(), ans);
     }
 
-    // Fetch all questions for this exam
-    const questionIds = exam.questions.map((q) => q.questionId);
-    const questions = await Question.find({ _id: { $in: questionIds } });
     const questionMap = new Map<string, any>();
+    let hasProgrammingQuestions = false;
     for (const q of questions) {
       questionMap.set(q._id.toString(), q);
+      if (q.type === QUESTION_TYPES.PROGRAMMING || q.type === QUESTION_TYPES.DEBUGGING) {
+        hasProgrammingQuestions = true;
+      }
+    }
+
+    // Batch-fetch latest 'submit' CodeSubmission per question only if needed
+    const latestSubmissionMap = new Map<string, any>();
+    if (hasProgrammingQuestions) {
+      const codeSubmissions = await CodeSubmission.find({
+        attemptId: attempt._id,
+        type: 'submit',
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      for (const sub of codeSubmissions) {
+        const qKey = sub.questionId.toString();
+        if (!latestSubmissionMap.has(qKey)) {
+          latestSubmissionMap.set(qKey, sub);
+        }
+      }
     }
 
     let totalScore = 0;
@@ -48,8 +128,9 @@ export class EvaluationService {
     let totalProgrammingMaxMarks = 0;
     let hasPendingEvaluation = false;
     const questionBreakdown: IQuestionResult[] = [];
+    const answerBulkOps: any[] = [];
 
-    for (const examQ of exam.questions) {
+    for (const examQ of exam.questions || []) {
       const qIdStr = examQ.questionId.toString();
       const question = questionMap.get(qIdStr);
       if (!question) continue;
@@ -58,7 +139,7 @@ export class EvaluationService {
       const studentVal = studentAnsDoc ? studentAnsDoc.answerValue : null;
 
       const maxMarks = examQ.marks || question.defaultMarks || 1;
-      const penalty = exam.negativeMarking.enabled
+      const penalty = exam.negativeMarking?.enabled
         ? exam.negativeMarking.penaltyPerQuestion || examQ.negativeMarks || 0
         : 0;
 
@@ -73,7 +154,6 @@ export class EvaluationService {
       let language: string | undefined = undefined;
       let codeSubmissionId: mongoose.Types.ObjectId | undefined = undefined;
 
-      // Evaluation by Question Type
       switch (question.type) {
         case QUESTION_TYPES.MCQ: {
           if (studentVal !== null && studentVal !== undefined && studentVal !== '') {
@@ -138,7 +218,6 @@ export class EvaluationService {
               marksObtained = maxMarks;
               isCorrect = true;
             } else if (wrongCount === 0 && correctCount > 0) {
-              // Partial credit
               marksObtained = Number(((correctCount / correctSet.size) * maxMarks).toFixed(2));
               isPartial = true;
             } else if (penalty > 0) {
@@ -151,13 +230,7 @@ export class EvaluationService {
         case QUESTION_TYPES.PROGRAMMING:
         case QUESTION_TYPES.DEBUGGING: {
           totalProgrammingMaxMarks += maxMarks;
-
-          // Find the latest scored submission for this attempt and question
-          const submission = await CodeSubmission.findOne({
-            attemptId: attempt._id,
-            questionId: question._id,
-            type: 'submit',
-          }).sort({ createdAt: -1 });
+          const submission = latestSubmissionMap.get(qIdStr);
 
           if (submission) {
             codeSubmissionId = submission._id as mongoose.Types.ObjectId;
@@ -175,17 +248,14 @@ export class EvaluationService {
               hasPendingEvaluation = true;
               marksObtained = 0;
             }
+          } else if (studentAnsDoc && studentAnsDoc.isEvaluated) {
+            marksObtained = studentAnsDoc.marksAwarded || 0;
+            isCorrect = marksObtained === maxMarks;
+            isPartial = marksObtained > 0 && marksObtained < maxMarks;
+            totalProgrammingScore += marksObtained;
           } else {
-            // Check if student answer document has direct marks or no submission
-            if (studentAnsDoc && studentAnsDoc.isEvaluated) {
-              marksObtained = studentAnsDoc.marksAwarded || 0;
-              isCorrect = marksObtained === maxMarks;
-              isPartial = marksObtained > 0 && marksObtained < maxMarks;
-              totalProgrammingScore += marksObtained;
-            } else {
-              marksObtained = 0;
-              verdict = 'No Submission';
-            }
+            marksObtained = 0;
+            verdict = 'No Submission';
           }
           break;
         }
@@ -193,14 +263,13 @@ export class EvaluationService {
         case QUESTION_TYPES.SHORT_ANSWER:
         case QUESTION_TYPES.LONG_ANSWER:
         case QUESTION_TYPES.CODE: {
-          // If already manually graded by teacher
           if (studentAnsDoc && studentAnsDoc.isEvaluated) {
             marksObtained = studentAnsDoc.marksAwarded || 0;
             isCorrect = marksObtained === maxMarks;
             isPartial = marksObtained > 0 && marksObtained < maxMarks;
           } else {
             hasPendingEvaluation = true;
-            marksObtained = 0; // Pending teacher grading
+            marksObtained = 0;
           }
           break;
         }
@@ -217,7 +286,10 @@ export class EvaluationService {
         questionType: question.type,
         topic: question.topic || question.subject || exam.subject,
         studentAnswer: studentVal,
-        correctAnswer: (question.type === QUESTION_TYPES.PROGRAMMING || question.type === QUESTION_TYPES.DEBUGGING) ? undefined : question.correctAnswers,
+        correctAnswer:
+          question.type === QUESTION_TYPES.PROGRAMMING || question.type === QUESTION_TYPES.DEBUGGING
+            ? undefined
+            : question.correctAnswers,
         marksObtained,
         maxMarks,
         isCorrect,
@@ -231,78 +303,134 @@ export class EvaluationService {
         codeSubmissionId,
       });
 
-      // Update StudentAnswer doc if present
       if (studentAnsDoc) {
-        studentAnsDoc.isEvaluated = true;
-        studentAnsDoc.marksAwarded = marksObtained;
-        await studentAnsDoc.save();
+        answerBulkOps.push({
+          updateOne: {
+            filter: { _id: studentAnsDoc._id },
+            update: { $set: { isEvaluated: true, marksAwarded: marksObtained } },
+          },
+        });
       }
     }
 
-    // Floor score at 0 if negative marking resulted in negative
     const finalScore = Math.max(0, Number(totalScore.toFixed(2)));
     const percentage = totalMaxMarks > 0 ? Number(((finalScore / totalMaxMarks) * 100).toFixed(2)) : 0;
     const isPassed = finalScore >= exam.passingMarks;
     const isReleased = exam.releaseResultsMode === 'immediate';
     const evaluationStatus = hasPendingEvaluation ? 'pending_evaluation' : 'completed';
 
-    // Upsert ExamResult
-    const result = await ExamResult.findOneAndUpdate(
-      { attemptId: attempt._id },
-      {
-        attemptId: attempt._id,
-        examId: exam._id,
-        studentId: attempt.studentId,
-        studentInfo: attempt.studentInfo,
-        totalScore: finalScore,
-        maxScore: totalMaxMarks,
-        percentage,
-        isPassed,
-        programmingScore: Number(totalProgrammingScore.toFixed(2)),
-        programmingMaxScore: totalProgrammingMaxMarks,
-        evaluationStatus,
-        questionBreakdown,
-        isReleased,
-        releasedAt: isReleased ? new Date() : undefined,
-        evaluatedAt: new Date(),
-      },
-      { upsert: true, returnDocument: 'after' }
-    );
+    const now = new Date();
+    const resultPayload = {
+      attemptId: new mongoose.Types.ObjectId(attempt._id),
+      examId: new mongoose.Types.ObjectId(exam._id),
+      ...(attempt.studentId ? { studentId: new mongoose.Types.ObjectId(attempt.studentId) } : {}),
+      studentInfo: attempt.studentInfo,
+      totalScore: finalScore,
+      maxScore: totalMaxMarks,
+      percentage,
+      isPassed,
+      programmingScore: Number(totalProgrammingScore.toFixed(2)),
+      programmingMaxScore: totalProgrammingMaxMarks,
+      evaluationStatus,
+      questionBreakdown,
+      isReleased,
+      ...(isReleased ? { releasedAt: now } : {}),
+      evaluatedAt: now,
+    };
 
-    attempt.status = 'evaluated';
-    await attempt.save();
+    let result: any;
+    if (preloaded?.deferAnswerSync) {
+      await coalesceExamResultBulkWrite({
+        updateOne: {
+          filter: { attemptId: resultPayload.attemptId },
+          update: {
+            $set: { ...resultPayload, updatedAt: now },
+            $setOnInsert: { emailSent: false, createdAt: now },
+          },
+          upsert: true,
+        },
+      });
+      result = { ...resultPayload, emailSent: false };
+    } else {
+      result = await ExamResult.findOneAndUpdate(
+        { attemptId: attempt._id },
+        resultPayload,
+        { upsert: true, returnDocument: 'after' }
+      );
+    }
 
-    // Dispatch result email to student upon evaluation completion
-    if (!result.emailSent && attempt.studentInfo?.email) {
+    const runPostGradingSync = async () => {
+      if (mongoose.connection.readyState !== 1) return;
       try {
-        const studentName = attempt.studentInfo.name || 'Student';
-        const sent = await EmailService.sendExamResultEmail(
-          attempt.studentInfo.email,
-          studentName,
-          exam.title,
-          finalScore,
-          totalMaxMarks,
-          percentage,
-          isPassed,
-          exam.examCode,
-          {
-            programmingScore: totalProgrammingScore,
-            programmingMaxScore: totalProgrammingMaxMarks,
-            evaluationStatus,
-          }
-        );
-
-        if (sent) {
-          result.emailSent = true;
-          result.emailSentAt = new Date();
-          await result.save();
-        }
+        await Promise.all([
+          ExamAttempt.updateOne({ _id: attempt._id }, { $set: { status: 'evaluated' } }),
+          answerBulkOps.length > 0
+            ? StudentAnswer.bulkWrite(answerBulkOps, { ordered: false })
+            : Promise.resolve(),
+        ]);
       } catch (err: any) {
-        console.error('[Evaluation] Failed to dispatch result email:', err.message);
+        if (mongoose.connection.readyState === 1) {
+          console.error('[Evaluation] Post-grading sync failed:', err.message);
+        }
+      }
+    };
+
+    if (preloaded?.deferAnswerSync) {
+      const syncTimer = setTimeout(() => {
+        void runPostGradingSync();
+      }, 250);
+      syncTimer.unref();
+    } else {
+      await runPostGradingSync();
+    }
+
+    // Dispatch result email (non-blocking during high-concurrency submitAttempt; skip synthetic .local domains)
+    const recipientEmail: string = attempt.studentInfo?.email || '';
+    if (!result.emailSent && recipientEmail && !recipientEmail.endsWith('.local')) {
+      const studentName = attempt.studentInfo.name || 'Student';
+      const dispatchEmail = async () => {
+        try {
+          const sent = await EmailService.sendExamResultEmail(
+            attempt.studentInfo.email,
+            studentName,
+            exam.title,
+            finalScore,
+            totalMaxMarks,
+            percentage,
+            isPassed,
+            exam.examCode,
+            {
+              programmingScore: totalProgrammingScore,
+              programmingMaxScore: totalProgrammingMaxMarks,
+              evaluationStatus,
+            }
+          );
+
+          if (sent) {
+            result.emailSent = true;
+            result.emailSentAt = new Date();
+            await ExamResult.updateOne(
+              { _id: result._id },
+              { $set: { emailSent: true, emailSentAt: result.emailSentAt } }
+            );
+          }
+        } catch (err: any) {
+          console.error('[Evaluation] Failed to dispatch result email:', err.message);
+        }
+      };
+
+      if (preloaded?.asyncEmail) {
+        const timer = setTimeout(() => {
+          if (mongoose.connection.readyState === 1) {
+            void dispatchEmail();
+          }
+        }, 1500);
+        timer.unref();
+      } else {
+        await dispatchEmail();
       }
     }
 
     return result;
   }
 }
-

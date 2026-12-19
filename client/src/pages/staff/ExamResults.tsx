@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { ExamResultItem, ExamItem } from '../../types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -42,6 +43,7 @@ import { ThoughtPlaybackModal } from '../../components/exam/ThoughtPlaybackModal
 import { downloadCertificatePdf } from '../../utils/certificatePdf';
 
 export const StaffExamResults: React.FC = () => {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const examId = searchParams.get('examId');
 
@@ -347,11 +349,11 @@ export const StaffExamResults: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b border-pearl-200">
         <div>
-          <h2 className="text-2xl font-extrabold text-midnight-950 tracking-tight">
-            Examination Results & Cohort Analytics
+          <h2 className="text-xl sm:text-2xl font-extrabold text-midnight-950 tracking-tight">
+            {t('teacher.resultsTitle')}
           </h2>
           <p className="text-xs text-midnight-600 mt-1">
-            Real-time score calculations, subjective grading, and email dispatch.
+            {t('teacher.resultsSub')}
           </p>
         </div>
 
@@ -407,7 +409,7 @@ export const StaffExamResults: React.FC = () => {
                   onClick={handleBulkAiGradeDescriptive}
                   isLoading={isBulkAiGrading}
                 >
-                  AI Grade Descriptive
+                  {t('teacher.aiGradeDesc')}
                 </Button>
                 <Button
                   variant="outline"
@@ -415,7 +417,7 @@ export const StaffExamResults: React.FC = () => {
                   leftIcon={<BarChart3 className="w-3.5 h-3.5 text-emerald-600" />}
                   onClick={handleOpenAiComparison}
                 >
-                  AI vs Teacher (±1 Mark)
+                  {t('teacher.aiVsTeacher')}
                 </Button>
                 <Button
                   variant="outline"
@@ -423,7 +425,7 @@ export const StaffExamResults: React.FC = () => {
                   leftIcon={<Radio className="w-3.5 h-3.5 text-rose-500 animate-pulse" />}
                   onClick={() => setIsMonitoringOpen(true)}
                 >
-                  Live Proctoring
+                  {t('teacher.liveProctoring')}
                 </Button>
                 <Button
                   variant="outline"
@@ -432,7 +434,7 @@ export const StaffExamResults: React.FC = () => {
                   onClick={handleExportCsv}
                   isLoading={isExporting}
                 >
-                  Export CSV
+                  {t('teacher.exportCsv')}
                 </Button>
                 <Button
                   variant="outline"
@@ -440,7 +442,7 @@ export const StaffExamResults: React.FC = () => {
                   leftIcon={<FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />}
                   onClick={handleExportGoogleSheets}
                 >
-                  Google Sheets
+                  {t('teacher.googleSheets')}
                 </Button>
                 <Button
                   variant="outline"
@@ -553,7 +555,7 @@ export const StaffExamResults: React.FC = () => {
                     <div>
                       <CardTitle className="flex items-center gap-2 text-base">
                         <Target className="w-4 h-4 text-indigo-brand" />
-                        Per-Question Item Analysis
+                        {t('teacher.itemAnalysis')}
                       </CardTitle>
                       <CardDescription>
                         Difficulty Index (p) &amp; Kelley 27% Discrimination Index (D)
@@ -627,7 +629,7 @@ export const StaffExamResults: React.FC = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
                     <TrendingDown className="w-4 h-4 text-rose-500" />
-                    Class &amp; Student Topic Weakness Report
+                    {t('teacher.topicWeakness')}
                   </CardTitle>
                   <CardDescription>
                     Sorted weakest-first across all students in this exam

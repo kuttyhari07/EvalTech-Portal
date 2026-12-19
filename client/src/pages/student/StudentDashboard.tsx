@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -44,6 +46,7 @@ const getSebLaunchUrl = (examCode: string) => {
 
 export const StudentDashboard: React.FC = () => {
   const { user, logout } = useAuth();
+  const { t, speak, autoSpeak } = useLanguage();
   const navigate = useNavigate();
 
   // Safe Exam Browser detection
@@ -238,26 +241,27 @@ export const StudentDashboard: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-pearl-50 text-midnight-900 selection:bg-indigo-brand selection:text-white flex flex-col">
+    <div className="min-h-screen bg-pearl-50 text-midnight-900 selection:bg-indigo-brand selection:text-white flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-midnight-950 text-white border-b border-midnight-800 px-4 sm:px-8 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link to="/student/dashboard" className="flex items-center gap-2">
+      <header className="sticky top-0 z-40 bg-midnight-950 text-white border-b border-midnight-800 px-3 sm:px-8 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <Link to="/student/dashboard" className="flex items-center gap-2 shrink-0">
             <div className="w-8 h-8 rounded-lg bg-indigo-brand flex items-center justify-center text-white">
               <GraduationCap className="w-5 h-5" />
             </div>
-            <span className="text-xl font-extrabold text-white tracking-tight">
+            <span className="text-base sm:text-xl font-extrabold text-white tracking-tight">
               Eval<span className="text-indigo-glow">Tech</span>
             </span>
           </Link>
-          <span className="hidden sm:inline text-xs font-mono font-bold uppercase bg-midnight-900 text-indigo-glow px-2.5 py-1 rounded border border-midnight-800">
-            Student Portal
+          <span className="hidden md:inline text-xs font-mono font-bold uppercase bg-midnight-900 text-indigo-glow px-2.5 py-1 rounded border border-midnight-800">
+            {t('auth.studentTab')}
           </span>
         </div>
 
         {/* Student Profile Quick Bar */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <div className="text-right hidden sm:block">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <LanguageSwitcher dark compact showGuideButton />
+          <div className="text-right hidden lg:block">
             <div className="text-xs font-bold text-white flex items-center gap-1.5 justify-end">
               <span>{student?.name || 'Student Candidate'}</span>
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -272,10 +276,9 @@ export const StudentDashboard: React.FC = () => {
               variant="electric"
               size="sm"
               leftIcon={<Flame className="w-3.5 h-3.5 fill-amber-300 text-amber-300 animate-pulse" />}
-              className="text-xs font-bold px-2.5 sm:px-3"
+              className="text-xs font-bold px-2 sm:px-3"
             >
-              <span className="hidden sm:inline">Practice Arena</span>
-              <span className="sm:hidden">Practice</span>
+              <span className="hidden sm:inline">{t('student.practiceArena')}</span>
             </Button>
           </Link>
 
@@ -284,10 +287,10 @@ export const StudentDashboard: React.FC = () => {
             size="sm"
             onClick={() => setIsChangePasswordOpen(true)}
             leftIcon={<Key className="w-3.5 h-3.5" />}
-            className="bg-midnight-900 border-midnight-700 text-pearl-200 hover:text-white text-xs px-2.5 sm:px-3"
+            className="bg-midnight-900 border-midnight-700 text-pearl-200 hover:text-white text-xs px-2 sm:px-3"
             title="Security"
           >
-            <span className="hidden sm:inline">Security</span>
+            <span className="hidden md:inline">Security</span>
           </Button>
 
           <Button
@@ -295,28 +298,27 @@ export const StudentDashboard: React.FC = () => {
             size="sm"
             onClick={() => logout()}
             leftIcon={<LogOut className="w-3.5 h-3.5" />}
-            className="bg-midnight-900 border-midnight-700 text-rose-300 hover:text-rose-200 text-xs px-2.5 sm:px-3"
-            title="Sign Out"
+            className="bg-midnight-900 border-midnight-700 text-rose-300 hover:text-rose-200 text-xs px-2 sm:px-3"
+            title={t('nav.signOut')}
           >
-            <span className="hidden sm:inline">Sign Out</span>
+            <span className="hidden md:inline">{t('nav.signOut')}</span>
           </Button>
         </div>
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8 space-y-6">
         {/* Banner Card */}
-        <div className="p-6 rounded-2xl bg-gradient-to-r from-midnight-950 via-midnight-900 to-indigo-950 text-white shadow-xl border border-midnight-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-midnight-950 via-midnight-900 to-indigo-950 text-white shadow-xl border border-midnight-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1">
             <span className="text-[11px] uppercase font-bold tracking-wider font-mono text-indigo-glow">
-              Candidate Workspace
+              {t('student.dashboardTitle')}
             </span>
-            <h1 className="text-2xl font-extrabold text-white">
-              Welcome back, {student?.name || 'Student'}!
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white">
+              {student?.name || 'Student'}
             </h1>
             <p className="text-xs text-pearl-300 max-w-xl">
-              Access examinations assigned by your instructors, check your real-time scorecards, and view
-              cohort leaderboards.
+              {t('auth.signInSubtitle')}
             </p>
           </div>
 
@@ -347,49 +349,55 @@ export const StudentDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('exams')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shrink-0 ${
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shrink-0 ${
               activeTab === 'exams'
                 ? 'bg-indigo-brand text-white shadow-subtle'
                 : 'text-midnight-600 hover:text-midnight-900 hover:bg-pearl-100'
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            Assigned Examinations ({assignedExams.length})
+            {t('student.upcomingExams')} ({assignedExams.length})
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('leaderboard')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shrink-0 ${
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shrink-0 ${
               activeTab === 'leaderboard'
                 ? 'bg-indigo-brand text-white shadow-subtle'
                 : 'text-midnight-600 hover:text-midnight-900 hover:bg-pearl-100'
             }`}
           >
             <Trophy className="w-4 h-4" />
-            Cohort Leaderboard
+            {t('student.leaderboard')}
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveTab('results')}
-            className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shrink-0 ${
+            onClick={() => {
+              setActiveTab('results');
+              if (autoSpeak && pastResults[0]) {
+                const latest = pastResults[0];
+                speak(`${latest.examTitle || ''}. ${t('result.totalScore')}: ${latest.totalScore}/${latest.maxScore}, ${latest.percentage}%. ${latest.isPassed ? t('result.passed') : t('result.notPassed')}`);
+              }
+            }}
+            className={`px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shrink-0 ${
               activeTab === 'results'
                 ? 'bg-indigo-brand text-white shadow-subtle'
                 : 'text-midnight-600 hover:text-midnight-900 hover:bg-pearl-100'
             }`}
           >
             <Award className="w-4 h-4" />
-            My Performance History ({pastResults.length})
+            {t('student.myResults')} ({pastResults.length})
           </button>
 
           <Link to="/student/practice" className="shrink-0">
             <button
               type="button"
-              className="px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 bg-gradient-to-r from-amber-500/10 to-indigo-500/10 text-amber-800 hover:bg-amber-100/60 border border-amber-300/70 shadow-xs"
+              className="px-3 sm:px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 bg-gradient-to-r from-amber-500/10 to-indigo-500/10 text-amber-800 hover:bg-amber-100/60 border border-amber-300/70 shadow-xs"
             >
               <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-              Daily Practice Arena (+20 XP 🔥)
+              {t('student.practiceArena')}
             </button>
           </Link>
         </div>

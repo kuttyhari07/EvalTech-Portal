@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import {
-  GraduationCap,
   ArrowRight,
   Lock,
   Mail,
@@ -17,6 +18,7 @@ import {
 
 export const Login: React.FC = () => {
   const { login, studentLogin, user } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [activePortal, setActivePortal] = useState<'staff' | 'student'>('staff');
@@ -56,7 +58,10 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8 selection:bg-indigo-brand selection:text-white">
+    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-6 sm:py-12 px-3 sm:px-6 lg:px-8 selection:bg-indigo-brand selection:text-white overflow-x-hidden">
+      <div className="flex justify-center mb-4">
+        <LanguageSwitcher showGuideButton />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center gap-2.5 mb-4 group">
           <img src="/logo.png" alt="EvalTech" className="w-14 h-14 rounded-full object-cover shadow-md ring-2 ring-indigo-500/30 group-hover:scale-105 transition-transform" />
@@ -65,10 +70,10 @@ export const Login: React.FC = () => {
           </span>
         </Link>
         <h2 className="text-2xl font-extrabold text-midnight-900 tracking-tight">
-          Sign In to EvalTech
+          {t('auth.signInTitle')}
         </h2>
         <p className="text-xs text-midnight-600 mt-1">
-          Select your portal to access examinations, assessments, and analytics.
+          {t('auth.signInSubtitle')}
         </p>
 
         {/* Portal Switcher Tabs */}
@@ -86,7 +91,7 @@ export const Login: React.FC = () => {
             }`}
           >
             <UserCheck className="w-3.5 h-3.5" />
-            Teacher / Staff
+            {t('auth.teacherTab')}
           </button>
           <button
             type="button"
@@ -101,12 +106,12 @@ export const Login: React.FC = () => {
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            Student Portal
+            {t('auth.studentTab')}
           </button>
         </div>
       </div>
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-4">
+      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-1 sm:px-4">
         <Card className="shadow-xl border-pearl-200">
           <CardContent className="pt-6">
             {error && (
@@ -117,21 +122,21 @@ export const Login: React.FC = () => {
             )}
 
             {/* Portal Badge Banner */}
-            <div className="mb-4 p-3 rounded-xl bg-pearl-100/80 border border-pearl-200 flex items-center justify-between text-xs font-semibold text-midnight-800">
-              <span className="flex items-center gap-1.5">
+            <div className="mb-4 p-3 rounded-xl bg-pearl-100/80 border border-pearl-200 flex items-center justify-between text-xs font-semibold text-midnight-800 gap-2">
+              <span className="flex items-center gap-1.5 min-w-0">
                 {activePortal === 'student' ? (
                   <>
-                    <BookOpen className="w-4 h-4 text-indigo-brand" />
-                    <strong>Student Examination Portal</strong>
+                    <BookOpen className="w-4 h-4 text-indigo-brand shrink-0" />
+                    <strong className="truncate">{t('auth.studentPortalLabel')}</strong>
                   </>
                 ) : (
                   <>
-                    <UserCheck className="w-4 h-4 text-emerald-600" />
-                    <strong>Instructor & Admin Workspace</strong>
+                    <UserCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <strong className="truncate">{t('auth.teacherPortalLabel')}</strong>
                   </>
                 )}
               </span>
-              <span className="text-[10px] font-mono uppercase bg-white px-2 py-0.5 rounded border border-pearl-300">
+              <span className="text-[10px] font-mono uppercase bg-white px-2 py-0.5 rounded border border-pearl-300 shrink-0">
                 {activePortal}
               </span>
             </div>
@@ -140,7 +145,7 @@ export const Login: React.FC = () => {
               {activePortal === 'student' ? (
                 <>
                   <Input
-                    label="Student Roll No / ID or Email"
+                    label={t('auth.studentIdLabel')}
                     placeholder="e.g. 21CS042 or student@college.edu"
                     required
                     value={studentUsername}
@@ -151,7 +156,7 @@ export const Login: React.FC = () => {
 
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700">
-                      Password
+                      {t('auth.passwordLabel')}
                     </label>
                     <Input
                       type="password"
@@ -170,7 +175,7 @@ export const Login: React.FC = () => {
               ) : (
                 <>
                   <Input
-                    label="Staff Email Address"
+                    label={t('auth.emailLabel')}
                     type="email"
                     placeholder="name@institution.edu"
                     required
@@ -182,13 +187,13 @@ export const Login: React.FC = () => {
                   <div className="space-y-1">
                     <div className="flex items-center justify-between">
                       <label className="block text-xs font-semibold uppercase tracking-wider text-midnight-700">
-                        Password
+                        {t('auth.passwordLabel')}
                       </label>
                       <Link
                         to="/forgot-password"
                         className="text-xs text-indigo-brand hover:underline font-medium"
                       >
-                        Forgot Password?
+                        {t('auth.forgotPassword')}
                       </Link>
                     </div>
                     <Input
@@ -210,18 +215,17 @@ export const Login: React.FC = () => {
                 isLoading={isLoading}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                {activePortal === 'student' ? 'Access Student Dashboard' : 'Sign In'}
+                {t('auth.signInBtn')}
               </Button>
             </form>
-
           </CardContent>
         </Card>
 
         {activePortal === 'staff' && (
           <p className="text-center text-xs text-midnight-600 mt-6">
-            Don't have an instructor account yet?{' '}
+            {t('auth.noAccount')}{' '}
             <Link to="/register" className="font-bold text-indigo-brand hover:underline">
-              Register for Free
+              {t('auth.createWorkspace')}
             </Link>
           </p>
         )}

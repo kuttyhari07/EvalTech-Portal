@@ -1,3 +1,4 @@
+import { describe, test, expect } from 'vitest';
 import { normalizeOutput, compareOutputs } from '../src/services/compiler/outputNormalizer';
 
 describe('OutputNormalizer & Comparison Utility', () => {

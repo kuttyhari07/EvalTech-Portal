@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
@@ -8,6 +10,7 @@ import { GraduationCap, ArrowRight, Lock, Mail, User, Building2, Phone, AlertCir
 
 export const Register: React.FC = () => {
   const { register } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [role, setRole] = useState<'staff' | 'org_admin'>('staff');
@@ -44,7 +47,10 @@ export const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-6 sm:py-12 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
+      <div className="flex justify-center mb-4">
+        <LanguageSwitcher showGuideButton />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center gap-2.5 mb-4 group">
           <img src="/logo.png" alt="EvalTech" className="w-14 h-14 rounded-full object-cover shadow-md ring-2 ring-indigo-500/30 group-hover:scale-105 transition-transform" />
@@ -53,14 +59,14 @@ export const Register: React.FC = () => {
           </span>
         </Link>
         <h2 className="text-2xl font-extrabold text-midnight-900 tracking-tight">
-          Create Your Examination Workspace
+          {t('auth.registerTitle')}
         </h2>
         <p className="text-xs text-midnight-600 mt-1">
-          Free Starter plan with 10 student capacity included automatically.
+          {t('auth.registerSubtitle')}
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-1 sm:px-4">
         <Card className="shadow-xl border-pearl-200">
           <CardContent className="pt-6">
             {error && (
@@ -81,7 +87,7 @@ export const Register: React.FC = () => {
                     : 'text-midnight-600 hover:text-midnight-900'
                 }`}
               >
-                <User className="w-3.5 h-3.5 text-indigo-brand" /> Individual Staff
+                <User className="w-3.5 h-3.5 text-indigo-brand" /> {t('auth.individualStaff')}
               </button>
               <button
                 type="button"
@@ -92,14 +98,14 @@ export const Register: React.FC = () => {
                     : 'text-midnight-600 hover:text-midnight-900'
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5 text-indigo-brand" /> Organization
+                <Building2 className="w-3.5 h-3.5 text-indigo-brand" /> {t('auth.organization')}
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               {role === 'org_admin' && (
                 <Input
-                  label="Institution / Organization Name"
+                  label={t('auth.orgName')}
                   placeholder="e.g. Oxford Academy, St. John High School"
                   required
                   value={organizationName}
@@ -109,7 +115,7 @@ export const Register: React.FC = () => {
               )}
 
               <Input
-                label="Full Name"
+                label={t('auth.fullName')}
                 placeholder="Dr. Eleanor Vance"
                 required
                 value={name}
@@ -118,7 +124,7 @@ export const Register: React.FC = () => {
               />
 
               <Input
-                label="Email Address"
+                label={t('auth.emailLabel')}
                 type="email"
                 placeholder="name@institution.edu"
                 required
@@ -128,7 +134,7 @@ export const Register: React.FC = () => {
               />
 
               <Input
-                label="Phone Number (Optional)"
+                label={t('auth.phone')}
                 type="tel"
                 placeholder="+91 98765 43210"
                 value={phone}
@@ -137,7 +143,7 @@ export const Register: React.FC = () => {
               />
 
               <Input
-                label="Password (min. 6 characters)"
+                label={t('auth.passwordLabel')}
                 type="password"
                 placeholder="••••••••"
                 required
@@ -153,16 +159,15 @@ export const Register: React.FC = () => {
                 isLoading={isLoading}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Create Account & Workspace
+                {t('auth.registerBtn')}
               </Button>
             </form>
           </CardContent>
         </Card>
 
         <p className="text-center text-xs text-midnight-600 mt-6">
-          Already have an account?{' '}
           <Link to="/login" className="font-bold text-indigo-brand hover:underline">
-            Sign In Here
+            {t('auth.signInBtn')}
           </Link>
         </p>
       </div>

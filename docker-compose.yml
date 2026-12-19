@@ -1,0 +1,36 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: mongodb://mongo:27017/evaltech
+      JWT_SECRET: ${JWT_SECRET:-evaltech_dev_jwt_secret_change_in_prod}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-evaltech_dev_refresh_secret_change_in_prod}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      JUDGE0_API_URL: ${JUDGE0_API_URL:-https://ce.judge0.com}
+
+volumes:
+  mongo_data:

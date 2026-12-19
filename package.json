@@ -8,11 +8,15 @@
     "client"
   ],
   "scripts": {
+    "setup": "npm install && npm run build",
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "dev:server": "npm run dev --workspace=server",
     "dev:client": "npm run dev --workspace=client",
     "build": "npm run build --workspace=server && npm run build --workspace=client",
     "test": "npm run test --workspace=server",
+    "test:coverage": "npm run test:coverage --workspace=server",
+    "test:perf": "npm run test:perf --workspace=server",
+    "test:e2e": "playwright test tests/r5-nfr-flow.spec.ts",
     "start": "node server/dist/server.js"
   },
   "devDependencies": {

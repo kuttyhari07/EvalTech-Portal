@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import confetti from 'canvas-confetti';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { CheckCircle2, Clock, Sparkles, Home, ArrowRight, Power, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Home, Power, Volume2 } from 'lucide-react';
 
 export const StudentExamSubmitted: React.FC = () => {
   const { code } = useParams<{ code: string }>();
+  const { t, speak, autoSpeak } = useLanguage();
   const [result, setResult] = useState<any>(null);
   const [malpracticeStatus, setMalpracticeStatus] = useState<any>(null);
 
@@ -16,11 +19,13 @@ export const StudentExamSubmitted: React.FC = () => {
     (navigator.userAgent.includes('SEB') || navigator.userAgent.includes('SafeExamBrowser'));
 
   useEffect(() => {
+    let malpTerminated = false;
     const malpStored = sessionStorage.getItem('evaltech_malpractice_status');
     if (malpStored) {
       try {
         const parsedM = JSON.parse(malpStored);
         setMalpracticeStatus(parsedM);
+        malpTerminated = Boolean(parsedM?.terminated);
       } catch {}
     } else {
       // Fire festive confetti animation only on normal non-malpractice submissions
@@ -36,12 +41,22 @@ export const StudentExamSubmitted: React.FC = () => {
       try {
         const parsed = JSON.parse(stored);
         setResult(parsed.result);
+        if (autoSpeak && parsed.result) {
+          speak(
+            `${malpTerminated ? t('result.autoSubmittedTitle') : t('result.submittedTitle')}. ${t('result.totalScore')}: ${parsed.result.totalScore}/${parsed.result.maxScore}, ${parsed.result.percentage}%. ${parsed.result.isPassed ? t('result.passed') : t('result.notPassed')}.`
+          );
+        }
       } catch {}
+    } else if (autoSpeak) {
+      speak(malpTerminated ? `${t('result.autoSubmittedTitle')}. ${t('result.autoSubmittedSub')}` : `${t('result.submittedTitle')}. ${t('result.submittedSub')}`);
     }
-  }, []);
+  }, [autoSpeak, speak, t]);
 
   return (
-    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-8 sm:py-12 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
+      <div className="flex justify-center mb-4">
+        <LanguageSwitcher showGuideButton />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Card className="shadow-2xl border-pearl-200 overflow-hidden text-center">
           {/* Header banner */}
@@ -50,9 +65,9 @@ export const StudentExamSubmitted: React.FC = () => {
               <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center mx-auto mb-3 shadow-inner">
                 <Power className="w-10 h-10 text-white" />
               </div>
-              <h2 className="text-xl font-extrabold tracking-tight">Exam Auto-Submitted</h2>
+              <h2 className="text-xl font-extrabold tracking-tight">{t('result.autoSubmittedTitle')}</h2>
               <p className="text-xs text-rose-200 mt-1">
-                Terminated automatically: 5 Malpractice Warnings Reached.
+                {t('result.autoSubmittedSub')}
               </p>
             </div>
           ) : (
@@ -60,9 +75,9 @@ export const StudentExamSubmitted: React.FC = () => {
               <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center mx-auto mb-3 shadow-inner">
                 <CheckCircle2 className="w-10 h-10 text-white" />
               </div>
-              <h2 className="text-xl font-extrabold tracking-tight">Examination Submitted!</h2>
+              <h2 className="text-xl font-extrabold tracking-tight">{t('result.submittedTitle')}</h2>
               <p className="text-xs text-white/80 mt-1">
-                Your responses have been successfully recorded and encrypted.
+                {t('result.submittedSub')}
               </p>
             </div>
           )}
@@ -109,10 +124,23 @@ export const StudentExamSubmitted: React.FC = () => {
                   <div className="text-sm font-bold text-indigo-brand mt-0.5">
                     {result.percentage}% Score
                   </div>
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-col items-center gap-2">
                     <Badge variant={result.isPassed ? 'success' : 'danger'}>
-                      {result.isPassed ? 'PASSED' : 'NOT PASSED'}
+                      {result.isPassed ? t('result.passed') : t('result.notPassed')}
                     </Badge>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Volume2 className="w-3.5 h-3.5 text-indigo-brand" />}
+                      onClick={() =>
+                        speak(
+                          `${t('result.totalScore')}: ${result.totalScore} / ${result.maxScore}. ${t('result.percentage')}: ${result.percentage}%. ${result.isPassed ? t('result.passed') : t('result.notPassed')}.`
+                        )
+                      }
+                    >
+                      {t('result.readResultAloud')}
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -154,7 +182,7 @@ export const StudentExamSubmitted: React.FC = () => {
               <div className="flex flex-col gap-2.5 pt-2">
                 <Link to="/">
                   <Button variant="outline" className="w-full" leftIcon={<Home className="w-4 h-4" />}>
-                    Return to Home
+                    {t('nav.returnHome')}
                   </Button>
                 </Link>
               </div>

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -37,11 +39,13 @@ import {
   Sparkles,
   Brain,
   Lightbulb,
+  Volume2,
 } from 'lucide-react';
 
 export const StudentExamLive: React.FC = () => {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { t, speak, autoSpeak } = useLanguage();
 
   const [session, setSession] = useState<any>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -391,6 +395,9 @@ export const StudentExamLive: React.FC = () => {
           seenAlertIdsRef.current.add(nextAlert.id);
           setDirectProctorAlert(nextAlert);
           playProctorWarningSound(2);
+          if (autoSpeak) {
+            speak(`${t('exam.directAlertTitle')}. ${nextAlert.message}`);
+          }
         }
       } catch {
         // Ignore transient polling failures
@@ -400,7 +407,7 @@ export const StudentExamLive: React.FC = () => {
     fetchDirectAlerts();
     const alertPoll = setInterval(fetchDirectAlerts, 5000);
     return () => clearInterval(alertPoll);
-  }, [attemptId, submissionToken, session, isSubmitting]);
+  }, [attemptId, submissionToken, session, isSubmitting, autoSpeak, speak, t]);
 
   const handleAcknowledgeDirectAlert = async () => {
     const alertToAck = directProctorAlert;
@@ -941,11 +948,11 @@ export const StudentExamLive: React.FC = () => {
 
       {/* Fullscreen Enforcement Banner */}
       {!isFullscreen && (
-        <div className="bg-indigo-950 text-white px-4 py-2 text-xs flex items-center justify-between shadow-md z-50 border-b border-indigo-700">
-          <div className="flex items-center gap-2">
+        <div className="bg-indigo-950 text-white px-3 sm:px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-md z-50 border-b border-indigo-700">
+          <div className="flex items-center gap-2 min-w-0">
             <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>
-              <strong>Fullscreen Monitoring Active:</strong> Please remain in fullscreen mode throughout the examination.
+            <span className="text-[11px] sm:text-xs">
+              {t('exam.fullscreenBanner')}
             </span>
           </div>
           <button
@@ -953,28 +960,28 @@ export const StudentExamLive: React.FC = () => {
             onClick={enterFullscreen}
             className="px-3 py-1 bg-indigo-brand hover:bg-indigo-600 text-white rounded text-[11px] font-bold transition-colors shrink-0"
           >
-            Enter Fullscreen
+            {t('exam.enterFullscreen')}
           </button>
         </div>
       )}
 
       {/* Offline Wi-Fi Drop Alert Banner */}
       {isOffline && (
-        <div className="bg-amber-500 text-midnight-950 font-bold px-4 py-2 text-xs flex items-center justify-between shadow-md z-50 sticky top-0">
-          <div className="flex items-center gap-2">
-            <WifiOff className="w-4 h-4 text-midnight-950 animate-bounce" />
-            <span>
-              Network connection interrupted. Answers and drafts are safely buffered in local storage — auto-syncing will resume upon reconnect.
-              {offlineQueue.length > 0 && ` (${offlineQueue.length} pending items)`}
+        <div className="bg-amber-500 text-midnight-950 font-bold px-3 sm:px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-md z-50 sticky top-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff className="w-4 h-4 text-midnight-950 animate-bounce shrink-0" />
+            <span className="text-[11px] sm:text-xs">
+              {t('exam.offlineBanner')}
+              {offlineQueue.length > 0 && ` (${offlineQueue.length})`}
             </span>
           </div>
           <button
             type="button"
             onClick={flushOfflineQueue}
             disabled={isSyncingOfflineQueue}
-            className="px-2.5 py-1 bg-midnight-950 text-white rounded text-[11px] font-bold hover:bg-midnight-900 transition-colors"
+            className="px-2.5 py-1 bg-midnight-950 text-white rounded text-[11px] font-bold hover:bg-midnight-900 transition-colors shrink-0"
           >
-            {isSyncingOfflineQueue ? 'Syncing...' : 'Retry Sync'}
+            {isSyncingOfflineQueue ? '...' : t('exam.retrySync')}
           </button>
         </div>
       )}
@@ -1051,9 +1058,10 @@ export const StudentExamLive: React.FC = () => {
         </div>
 
         {/* Timer & Finish Exam CTAs */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <LanguageSwitcher dark compact showGuideButton={false} />
           <div
-            className={`px-3 py-1.5 rounded-lg border font-mono text-xs sm:text-sm font-extrabold flex items-center gap-2 ${
+            className={`px-2 sm:px-3 py-1.5 rounded-lg border font-mono text-xs sm:text-sm font-extrabold flex items-center gap-1.5 sm:gap-2 ${
               isUrgent
                 ? 'bg-rose-950/80 border-rose-500 text-rose-400 animate-pulse'
                 : 'bg-midnight-900 border-midnight-700 text-white'
@@ -1068,10 +1076,10 @@ export const StudentExamLive: React.FC = () => {
             size="sm"
             onClick={() => setIsSubmitModalOpen(true)}
             rightIcon={<Send className="w-3.5 h-3.5" />}
-            className="text-xs px-2.5 sm:px-3"
+            className="text-xs px-2 sm:px-3"
           >
-            <span className="hidden sm:inline">Finish Exam</span>
-            <span className="sm:hidden">Submit</span>
+            <span className="hidden sm:inline">{t('exam.finishExam')}</span>
+            <span className="sm:hidden">{t('exam.submitNow')}</span>
           </Button>
         </div>
       </header>
@@ -1582,7 +1590,7 @@ export const StudentExamLive: React.FC = () => {
       <Modal
         isOpen={isSubmitModalOpen}
         onClose={() => setIsSubmitModalOpen(false)}
-        title="Confirm Examination Submission"
+        title={t('exam.confirmSubmitTitle')}
         size="sm"
       >
         <div className="space-y-4">
@@ -1630,7 +1638,7 @@ export const StudentExamLive: React.FC = () => {
 
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="outline" size="sm" onClick={() => setIsSubmitModalOpen(false)}>
-              Continue Working
+              {t('exam.continueWorking')}
             </Button>
             <Button
               variant="primary"
@@ -1638,7 +1646,7 @@ export const StudentExamLive: React.FC = () => {
               onClick={handleInitiateSubmit}
               isLoading={isSubmitting}
             >
-              Submit Now
+              {t('exam.submitNow')}
             </Button>
           </div>
         </div>
@@ -1683,7 +1691,7 @@ export const StudentExamLive: React.FC = () => {
               <ShieldAlert className="w-6 h-6 text-white shrink-0 animate-bounce" />
               <div>
                 <h3 className="text-sm font-extrabold uppercase tracking-wide">
-                  Direct Proctor Warning Alert
+                  {t('exam.directAlertTitle')}
                 </h3>
                 <p className="text-[11px] text-white/90">
                   From {directProctorAlert.senderName || 'Exam Proctor'} •{' '}
@@ -1698,7 +1706,17 @@ export const StudentExamLive: React.FC = () => {
               <p className="text-[11px] text-pearl-300">
                 Please adhere strictly to examination rules. Reaching 5 malpractice strikes will auto-submit your test.
               </p>
-              <div className="flex justify-end">
+              <div className="flex flex-col sm:flex-row justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="border-white/20 text-pearl-100 hover:bg-white/10"
+                  onClick={() => speak(`${t('exam.directAlertTitle')}. ${directProctorAlert.message}`)}
+                  leftIcon={<Volume2 className="w-4 h-4" />}
+                >
+                  {t('exam.readAlertAloud')}
+                </Button>
                 <Button
                   type="button"
                   variant="danger"
@@ -1706,7 +1724,7 @@ export const StudentExamLive: React.FC = () => {
                   onClick={handleAcknowledgeDirectAlert}
                   leftIcon={<CheckCircle2 className="w-4 h-4" />}
                 >
-                  Acknowledge &amp; Resume Exam
+                  {t('exam.ackResume')}
                 </Button>
               </div>
             </div>

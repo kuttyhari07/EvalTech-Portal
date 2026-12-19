@@ -13,6 +13,18 @@ import {
 } from '../models';
 import { sendSuccess, sendError } from '../utils/response';
 import { EvaluationService } from '../services/evaluation.service';
+import { getCachedExamById, enforceSafeExamBrowserForExam } from '../middleware/seb';
+import { createIdBatchLoader, createBulkWriteCoalescer } from '../utils/batchCoalescer';
+
+const loadAttemptForSubmit = createIdBatchLoader<any>((ids) =>
+  ExamAttempt.find({ _id: { $in: ids } })
+    .select('examId studentId studentInfo status submissionToken')
+    .lean()
+);
+
+const coalesceAttemptSubmitWrite = createBulkWriteCoalescer<any>(async (ops) => {
+  await ExamAttempt.collection.bulkWrite(ops, { ordered: false });
+});
 import { ATTEMPT_STATUS, EXAM_STATUS, QUESTION_TYPES } from '../constants';
 
 const startAttemptSchema = z.object({
@@ -480,14 +492,25 @@ export class AttemptController {
       reason,
     } = req.body;
 
-    const attempt = await ExamAttempt.findOne({ _id: id, submissionToken });
+    // 1. Coalesced indexed fetch for attempt + student answers concurrently
+    const [rawAttempt, prefetchedAnswers] = await Promise.all([
+      loadAttemptForSubmit(id),
+      EvaluationService.prefetchStudentAnswersCoalesced(id),
+    ]);
+
+    const attempt =
+      rawAttempt && rawAttempt.submissionToken === submissionToken ? rawAttempt : null;
+
     if (!attempt) {
       sendError(res, 'Attempt session not found.', 404);
       return;
     }
 
-    // Verify exit password if configured on exam (bypassed if system auto-submits due to malpractice or timeout)
-    const exam = await Exam.findById(attempt.examId);
+    const exam = await getCachedExamById(String(attempt.examId));
+    if (!enforceSafeExamBrowserForExam(req, res, exam)) {
+      return;
+    }
+
     if (exam?.exitPassword && !isAutoSubmit && !isMalpracticeSubmission) {
       if (!exitPassword || exitPassword.trim() !== exam.exitPassword.trim()) {
         sendError(
@@ -499,27 +522,49 @@ export class AttemptController {
       }
     }
 
-    // Idempotent: if already submitted, return success directly
     if (attempt.status === ATTEMPT_STATUS.SUBMITTED || attempt.status === ATTEMPT_STATUS.EVALUATED) {
       sendSuccess(res, { submitted: true, message: 'Exam was already submitted.' });
       return;
     }
 
+    const updatePayload: any = {
+      $set: {
+        status: ATTEMPT_STATUS.SUBMITTED,
+        submittedAt: new Date(),
+        timeSpentSeconds,
+      },
+    };
+
     if (isMalpracticeSubmission || reason?.includes('Malpractice')) {
-      attempt.clientEvents.push({
-        event: 'malpractice_auto_submit',
-        timestamp: new Date(),
-        details: reason || 'Automatic exam termination due to exceeding 5 malpractice strikes',
-      });
+      updatePayload.$push = {
+        clientEvents: {
+          event: 'malpractice_auto_submit',
+          timestamp: new Date(),
+          details: reason || 'Automatic exam termination due to exceeding 5 malpractice strikes',
+        },
+      };
     }
 
-    attempt.status = ATTEMPT_STATUS.SUBMITTED;
-    attempt.submittedAt = new Date();
-    attempt.timeSpentSeconds = timeSpentSeconds;
-    await attempt.save();
-
-    // Trigger immediate evaluation
-    const result = await EvaluationService.evaluateAttempt(attempt._id);
+    // 2. Coalesced atomic bulkWrite on ExamAttempt + coalesced ExamResult upsert concurrently
+    const [, result] = await Promise.all([
+      coalesceAttemptSubmitWrite({
+        updateOne: {
+          filter: {
+            _id: new mongoose.Types.ObjectId(attempt._id),
+            submissionToken,
+            status: { $nin: [ATTEMPT_STATUS.SUBMITTED, ATTEMPT_STATUS.EVALUATED] },
+          },
+          update: updatePayload,
+        },
+      }),
+      EvaluationService.evaluateAttempt(attempt._id, {
+        attempt,
+        exam,
+        studentAnswers: prefetchedAnswers,
+        asyncEmail: true,
+        deferAnswerSync: true,
+      }),
+    ]);
 
     sendSuccess(res, {
       submitted: true,

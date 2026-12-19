@@ -1,156 +1,126 @@
-# EvalTech — Premium MERN Examination SaaS Platform
+# EvalTech — AI-Assisted Secure Examination & Analytics SaaS Platform
 
-EvalTech is an enterprise-grade, multi-tenant online examination management SaaS built with the modern MERN stack, TypeScript, Tailwind CSS, shadcn/ui design primitives, Recharts analytics, Razorpay subscription billing, AI-assisted question generation, and real-time student exam execution.
-
-Designed for individual teachers, coaching academies, K-12 schools, universities, and corporate training organizations.
+EvalTech is a multi-tenant online examination and evaluation platform built with React, Vite, TypeScript, Tailwind CSS, Node.js, Express, and MongoDB. It supports secure proctored exams (R1), AI question generation & rubric grading (R2), item analysis & LMS exports (R3), RBAC, rate limiting & audit logging (R4), Telugu/Hindi/Tamil/English multilingual UI + voice read-aloud + 360px mobile accessibility (R5), and 200-concurrent-submission performance & automated testing (NFR).
 
 ---
 
-## 🌟 Key Highlights & System Features
+## Core Capabilities
 
-### 1. Distinct Student Capacity Engine
-- Flexible subscription tiers: **Free** (10 students), **Plus** (50 students), **Pro** (100 students), and **Organization** (250+ students).
-- Calculates capacity based on **distinct active students** across all classes in the workspace, preventing duplicate records from consuming quota multiple times.
-- Organizations share a centralized distinct student quota across all their staff instructors.
-- Concurrency-safe quota enforcement at the database aggregation layer.
-
-### 2. Multi-Tenant Role-Based Access Control (4 Roles)
-- **Super Admin**: Platform-wide metrics, tenant management, subscription tier control, revenue reports, security audit logs.
-- **Organization Admin**: School profile, staff invitations, class oversight, shared capacity utilization, billing.
-- **Staff / Teacher**: Independent classes, manual & CSV student rosters, question banks, exam builder, auto & subjective grading.
-- **Student**: Join exams via unique 6-character access codes or direct links, distraction-minimized exam hall, server-synchronized countdown timers, incremental answer autosave.
-
-### 3. Human-in-the-Loop AI Question Generator
-- Generate curriculum-aligned questions for any topic, difficulty, or question type.
-- Strict Zod schema validation protects against malformed AI output.
-- Dedicated teacher review modal ensures no question is published without human verification.
-
-### 4. Robust Examination Hall & Auto-Scoring
-- Supports 7 question formats: Single-Choice (MCQ), Multi-Select with partial credit, True/False, Fill in the Blanks, Short Answer, Long Answer, Code Snippets.
-- Authoritative server timer prevents browser-clock tampering.
-- Sub-second incremental autosave persists progress after refresh or network drops.
-- Negative marking penalties with configurable point deductions.
-- Anti-tamper monitoring: records tab switches, window minimization, and blur events.
-- Immediate or manual result release modes with automated email dispatch.
-
-### 5. Programming Exams & Sandboxed Compiler
-- Dedicated **`PROGRAMMING`** question type supporting C, C++, Java, and Python.
-- Multi-tier test-case management: sample, visible, and strictly protected hidden test cases.
-- **Dual Execution Engine**:
-  - `local_sandbox`: Zero-config local isolated runner with temporary directory sandbox and strict environment variable cleansing (blocks Mongo URI/JWT/Razorpay leakage).
-  - `judge0`: Production-ready Judge0 API integration for isolated multi-language code evaluation.
-- Two distinct student workflows: **Run Code** (practice against visible test cases without scoring) vs. **Submit Solution** (durable evaluated grading against all visible & hidden tests).
-- Automated grading engine with output normalization (CRLF/LF, whitespace, numeric tolerance) and all-or-nothing or weighted scoring.
-- Browser-based **Monaco Code Editor** with syntax highlighting, dark/light themes, language selection, starter code reset, and debounced draft code autosaving.
-- **Safe Exam Browser (SEB)** verification middleware across attempt creation, code execution, answer autosave, and exam finalization.
-- Professional HTML exam result notification emails with programming scores and secure result links.
-
-### 6. Razorpay Subscription Billing
-- Monthly and yearly billing cycles.
-- Backend SHA-256 HMAC cryptographic signature verification.
-- Idempotent webhook event processing (`payment.captured`, `order.paid`).
+- **R1 — Secure Exam Delivery & AI Proctoring**: Server-synchronized timer, randomized questions and options, fullscreen lock, tab-switch and copy-paste detection, 60-second webcam snapshots, 30-second auto-save with offline buffering/resume, 5-strike auto-submit, and live direct per-student proctor warnings.
+- **R2 — AI Question Generation & Grading**: Upload PDF/DOCX notes to extract MCQs, short-answer, and coding questions with teacher review before publishing; rubric-based descriptive AI grading with AI-vs-teacher ±1 mark calibration benchmark; multi-language code evaluation (Python, C, C++, Java) via local sandbox / Judge0 CE.
+- **R3 — Analytics, Exports & Certificates**: Per-question Difficulty Index ($p$) and Kelley 27% Discrimination Index ($D$), class and student topic-wise weakness reports, CSV & Google Sheets export, and downloadable PDF certificates for passing candidates.
+- **R4 — Security & RBAC**: 4 roles (`super_admin`, `org_admin`, `staff`, `student`), HTTP-only cookie + bearer JWT auth, Zod validation, route rate limiting (`429`), and immutable admin audit logs.
+- **R5 — Multilingual, TTS & Accessible Web App**:
+  - Instant UI translation across **English (`en-US`)**, **Telugu (`te-IN`)**, **Hindi (`hi-IN`)**, and **Tamil (`ta-IN`)**.
+  - **Web Speech API Text-to-Speech** voice read-aloud for exam results, proctor malpractice warnings, direct proctor alerts, and onboarding steps.
+  - Responsive layouts tested at **360px mobile width** with zero horizontal scrolling and accessible ARIA controls.
+  - Replayable **5-step first-run onboarding tour** accessible from navigation headers.
 
 ---
 
-## 🛠️ Technology Stack
+## Technology Stack
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18, Vite, TypeScript, Tailwind CSS, Monaco Editor (`@monaco-editor/react`), Lucide Icons, Recharts, Canvas Confetti |
-| **Backend** | Node.js, Express.js, TypeScript, Mongoose ODM, Zod, JWT, Cookie-Parser, Helmet |
-| **Compiler & Sandbox** | Local Isolated Sandbox Process Runner / Judge0 API Client / Piston |
-| **Database** | MongoDB Atlas / Document Store |
-| **Integrations** | Razorpay (Subscriptions & Webhooks), Nodemailer (Transactional Emails), Gemini/OpenAI (AI Question Generator), Safe Exam Browser (SEB) |
-| **Testing** | Jest, ts-jest, Supertest, In-memory MongoDB |
+| **Frontend** | React 18, Vite 6, TypeScript, Tailwind CSS, Monaco Editor, Recharts, jsPDF, Lucide Icons, Web Speech API |
+| **Backend** | Node.js, Express, TypeScript, Mongoose, Zod, JWT (`jsonwebtoken`), `bcryptjs`, `helmet`, `express-rate-limit`, `mammoth` |
+| **Database** | MongoDB / MongoDB Atlas (`mongodb-memory-server` for isolated tests) |
+| **Testing & Perf** | Vitest, Supertest, Playwright, custom 200-concurrent-submit Node benchmark (`server/scripts/loadTest200.ts`) |
+| **Deployment** | Docker & Docker Compose (`Dockerfile`, `docker-compose.yml`), Render / Vercel |
 
 ---
 
-## 🚀 Quick Start & Local Setup
+## One-Command Setup (Docker Compose)
+
+Start MongoDB and the full EvalTech application (frontend + backend served together on port `5000`) with a single command:
+
+```bash
+docker compose up --build
+```
+
+Then open **`http://localhost:5000`**.
+
+To stop cleanly:
+```bash
+docker compose down
+```
+
+---
+
+## Local Development Setup
 
 ### 1. Prerequisites
-- **Node.js** v18+ (tested on Node v22/v24)
-- **npm** v9+
-- A running **MongoDB** instance or **MongoDB Atlas** connection string
+- **Node.js** 18+ (tested with Node 20/22/24)
+- **npm** 9+
+- **MongoDB** local instance or MongoDB Atlas URI (tests & performance benchmark use `mongodb-memory-server` automatically)
 
-### 2. Clone & Install Dependencies
+### 2. Install & Build in One Step
 ```bash
-git clone https://github.com/your-org/evaltech-portal.git
-cd EvalTech-Portal
-
-# Install backend dependencies
-cd server
-npm install
-
-# Install frontend dependencies
-cd ../client
-npm install
+npm run setup
 ```
+This installs workspace dependencies and builds both `server` (`dist/`) and `client` (`dist/`).
 
 ### 3. Configure Environment Variables
+Copy `server/.env.example` to `server/.env`:
 
-**Backend (`server/.env`):**
-### 4. Run Automated Test Suite
 ```bash
-cd server
-npm test
-```
-*Executes unit and integration tests for the capacity calculation engine and evaluation scoring logic with 100% pass rate.*
-
-### 5. Start Development Servers
-From the root directory:
-```bash
-# In Terminal 1 - Backend:
-cd server
-npm run dev
-
-# In Terminal 2 - Frontend:
-cd client
-npm run dev
+cp server/.env.example server/.env
 ```
 
-Visit **`http://localhost:5173`** in your browser.
-
----
-
-## 🔑 Default Seeded Accounts
-
-When started for the first time, the platform automatically initializes default subscription plans and the Super Admin account:
-
-| Role | Email | Password | Portal Path |
+| Variable | Required | Default / Example | Description |
 |---|---|---|---|
-| **Super Admin** | `admin@evaltech.io` | `Admin@EvalTech2025!` | `/admin` |
-| **Staff / Teacher** | Register via `/register` (Select Individual Staff) | (your password) | `/staff` |
-| **Organization Admin** | Register via `/register` (Select Organization) | (your password) | `/org` |
-| **Student** | Access via `/exam/join` or `/exam/:code` | (Exam Code) | `/exam/:code` |
+| `NODE_ENV` | Yes | `development` | `development`, `production`, or `test` |
+| `PORT` | Yes | `5000` | Backend HTTP port |
+| `MONGODB_URI` | Yes | `mongodb://localhost:27017/evaltech` | MongoDB / Atlas connection URI |
+| `JWT_SECRET` | Yes | _(random 64-char secret)_ | Signing key for access tokens |
+| `JWT_EXPIRES_IN` | No | `7d` | JWT token expiration window |
+| `CLIENT_URL` | Yes | `http://localhost:5173` | Allowed frontend origin for CORS |
+| `GEMINI_API_KEY` | Optional | — | Gemini API key for AI generation/grading |
+| `GEMINI_MODEL` | Optional | `gemini-3.5-flash` | Gemini model identifier |
+| `OPENAI_API_KEY` | Optional | — | Optional OpenAI fallback key |
+| `COMPILER_PROVIDER` | No | `local_sandbox` | `local_sandbox`, `judge0`, or `piston` |
+| `JUDGE0_API_URL` | Optional | `https://ce.judge0.com` | Judge0 endpoint for remote code execution |
+| `JUDGE0_API_KEY` | Optional | — | Judge0 RapidAPI key (if using RapidAPI) |
+| `JUDGE0_AUTH_TOKEN` | Optional | — | Judge0 auth header token (if self-hosted) |
+| `EXECUTION_TIMEOUT_MS` | No | `5000` | Code execution timeout in ms |
+| `EMAIL_PROVIDER` | No | `auto` | `auto`, `brevo`, `resend`, or `smtp` |
+| `BREVO_API_KEY` / `RESEND_API_KEY` | Optional | — | Transactional email API keys |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | Optional | — | SMTP transport settings |
+| `EMAIL_FROM` | No | `EvalTech Examinations <noreply@evaltech.io>` | Sender header for result emails |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Optional | — | Razorpay billing & webhook verification |
+| `UPI_MERCHANT_VPA` / `UPI_MERCHANT_NAME` / `UPI_WEBHOOK_SECRET` | Optional | — | Direct UPI payment verification |
+
+### 4. Run Dev Servers
+```bash
+npm run dev
+```
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:5000/api/health`
+
+Or serve the production build locally from Express:
+```bash
+npm run build
+npm start
+```
 
 ---
 
-## 🌐 Production Deployment Guide
+## Automated Tests, Coverage, E2E & Performance Benchmark
 
-### Frontend Deployment (Vercel)
-1. Link the `client` directory to a new Vercel project.
-2. Build Command: `npm run build`
-3. Output Directory: `dist`
-4. Set Environment Variables:
-   - `VITE_API_URL`: Your deployed backend URL (e.g. `https://evaltech-api.onrender.com/api`)
-5. Configure `vercel.json` rewrites for single-page application routing:
-   ```json
-   {
-     "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
-   }
-   ```
+| Command | Purpose |
+|---|---|
+| `npm test` | Run all automated Vitest unit & integration test suites in one command |
+| `npm run test:coverage` | Run Vitest suites with V8 coverage summary (requires `@vitest/coverage-v8` if checking coverage thresholds) |
+| `npm run test:perf` | Benchmark **200 simultaneous student exam submissions** against `POST /api/attempts/:id/submit`, verifying all 200 succeed with **p95 latency < 1000 ms** |
+| `npm run test:e2e` | Run Playwright E2E flow (`tests/r5-nfr-flow.spec.ts`) checking onboarding, TE/HI/TA/EN switching, TTS, and 360px zero-overflow responsiveness |
 
-### Backend Deployment (Render / Railway)
-1. Deploy the `server` directory as a Node Web Service.
-2. Build Command: `npm install && npm run build`
-3. Start Command: `node dist/server.js`
-4. Configure Environment Variables matching `server/.env.example`.
-5. Point Razorpay Webhook URL to `https://your-backend.com/api/webhooks/razorpay` with `payment.captured` and `order.paid` events.
-
----
-
-## 🔒 Security Architecture
-- **HTTP-Only Cookies**: JWT tokens stored in strict SameSite HTTP-only cookies to prevent XSS exfiltration.
-- **Role & Tenant Isolation**: Middleware enforces organization and user ownership on every database query.
-- **Protected Answer Keys**: Student-facing endpoints never transmit correct answer options, keys, or explanations until official results are released.
-- **Idempotent Submission Tokens**: Submissions use unique cryptographic attempt tokens to prevent duplicate result creation.
+### Running Playwright E2E Against Local App
+In terminal 1 (serve built frontend & backend):
+```bash
+npm start
+```
+In terminal 2:
+```bash
+BASE_URL=http://localhost:5000 npm run test:e2e
+```
+*(In Windows PowerShell: `$env:BASE_URL="http://localhost:5000"; npm run test:e2e`)*

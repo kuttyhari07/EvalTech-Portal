@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -8,10 +10,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { LoadingSkeleton } from '../../components/ui/LoadingSkeleton';
 import {
-  GraduationCap,
   CheckCircle2,
   XCircle,
-  HelpCircle,
   Search,
   ArrowLeft,
   Calendar,
@@ -27,11 +27,13 @@ import {
   Share2,
   Download,
   ExternalLink,
+  Volume2,
 } from 'lucide-react';
 import { downloadCertificatePdf } from '../../utils/certificatePdf';
 
 export const StudentResultView: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const { t, speak, autoSpeak } = useLanguage();
   const initialEmail = searchParams.get('email') || '';
   const initialExamCode = searchParams.get('examCode') || '';
 
@@ -203,11 +205,11 @@ export const StudentResultView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-pearl-50 text-midnight-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-pearl-50 text-midnight-900 py-8 sm:py-12 px-3 sm:px-6 lg:px-8 overflow-x-hidden">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Top Brand Link */}
-        <div className="flex items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link to="/" className="inline-flex items-center gap-2 shrink-0">
             <img
               src="/logo.png"
               alt="EvalTech"
@@ -217,23 +219,26 @@ export const StudentResultView: React.FC = () => {
               Eval<span className="text-indigo-brand">Tech</span>
             </span>
           </Link>
-          <Link to="/" className="text-xs font-bold text-midnight-600 hover:text-indigo-brand flex items-center gap-1">
-            <ArrowLeft className="w-3.5 h-3.5" /> Return Home
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            <LanguageSwitcher compact showGuideButton />
+            <Link to="/" className="text-xs font-bold text-midnight-600 hover:text-indigo-brand flex items-center gap-1">
+              <ArrowLeft className="w-3.5 h-3.5" /> {t('nav.returnHome')}
+            </Link>
+          </div>
         </div>
 
         {/* Lookup Card if not loaded */}
         <Card className="shadow-lg border-pearl-200">
           <CardHeader>
-            <CardTitle>Student Performance Portal</CardTitle>
+            <CardTitle>{t('result.portalTitle')}</CardTitle>
             <CardDescription>
-              Enter your student email and examination code to inspect your official released score card.
+              {t('result.portalSub')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLookup} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Input
-                label="Student Email"
+                label={t('auth.emailLabel')}
                 required
                 type="email"
                 placeholder="your.email@edu.com"
@@ -241,7 +246,7 @@ export const StudentResultView: React.FC = () => {
                 onChange={(e) => setEmail(e.target.value)}
               />
               <Input
-                label="Exam Access Code"
+                label={t('student.enterExamCode')}
                 required
                 placeholder="e.g. EVT-842"
                 value={examCode}
@@ -249,7 +254,7 @@ export const StudentResultView: React.FC = () => {
               />
               <div className="flex items-end">
                 <Button type="submit" variant="primary" className="w-full" isLoading={loading}>
-                  Find Result
+                  {t('result.viewScorecard')}
                 </Button>
               </div>
             </form>
@@ -282,23 +287,38 @@ export const StudentResultView: React.FC = () => {
                       Subject: {result.examSubject} • Candidate: {result.student?.name}
                     </p>
                   </div>
-                  <Badge variant={result.isPassed ? 'success' : 'danger'} className="text-xs px-3 py-1">
-                    {result.isPassed ? 'PASSED' : 'NOT PASSED'}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Volume2 className="w-3.5 h-3.5 text-indigo-brand" />}
+                      onClick={() =>
+                        speak(
+                          `${result.examTitle}. ${result.student?.name || ''}. ${t('result.totalScore')}: ${result.totalScore} / ${result.maxScore}. ${t('result.percentage')}: ${result.percentage}%. ${result.isPassed ? t('result.passed') : t('result.notPassed')}.`
+                        )
+                      }
+                    >
+                      {t('result.readResultAloud')}
+                    </Button>
+                    <Badge variant={result.isPassed ? 'success' : 'danger'} className="text-xs px-3 py-1">
+                      {result.isPassed ? t('result.passed') : t('result.notPassed')}
+                    </Badge>
+                  </div>
                 </div>
 
                 {/* Score Big Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="p-4 rounded-xl bg-pearl-50 border border-pearl-200 text-center">
-                    <span className="text-[10px] font-bold uppercase text-midnight-600">Total Marks</span>
-                    <div className="text-2xl font-extrabold text-midnight-950 mt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                  <div className="p-3 sm:p-4 rounded-xl bg-pearl-50 border border-pearl-200 text-center">
+                    <span className="text-[10px] font-bold uppercase text-midnight-600">{t('result.totalScore')}</span>
+                    <div className="text-xl sm:text-2xl font-extrabold text-midnight-950 mt-1">
                       {result.totalScore} / {result.maxScore}
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-pearl-50 border border-pearl-200 text-center">
-                    <span className="text-[10px] font-bold uppercase text-midnight-600">Percentage</span>
-                    <div className="text-2xl font-extrabold text-indigo-brand mt-1">
+                  <div className="p-3 sm:p-4 rounded-xl bg-pearl-50 border border-pearl-200 text-center">
+                    <span className="text-[10px] font-bold uppercase text-midnight-600">{t('result.percentage')}</span>
+                    <div className="text-xl sm:text-2xl font-extrabold text-indigo-brand mt-1">
                       {result.percentage}%
                     </div>
                   </div>

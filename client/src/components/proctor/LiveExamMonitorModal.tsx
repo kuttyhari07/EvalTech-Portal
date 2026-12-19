@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -35,6 +36,7 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
   examId,
   examTitle,
 }) => {
+  const { t } = useLanguage();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -470,7 +472,7 @@ export const LiveExamMonitorModal: React.FC<LiveExamMonitorModalProps> = ({
                               }`}
                               leftIcon={<Megaphone className="w-3 h-3 text-amber-600" />}
                             >
-                              Send Alert
+                              {t('teacher.sendAlert')}
                             </Button>
                           )}
 

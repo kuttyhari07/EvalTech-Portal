@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../../components/layout/Navbar';
 import { Footer } from '../../components/layout/Footer';
+import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 
 export const LandingPage: React.FC = () => {
+  const { t } = useLanguage();
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [activePreviewTab, setActivePreviewTab] = useState<'exam' | 'analytics' | 'ai'>('exam');
@@ -53,55 +55,58 @@ export const LandingPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-pearl-50 text-midnight-900 flex flex-col selection:bg-indigo-brand selection:text-white">
+    <div className="min-h-screen bg-pearl-50 text-midnight-900 flex flex-col selection:bg-indigo-brand selection:text-white overflow-x-hidden">
       <Navbar />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden pt-20 pb-28 lg:pt-28 lg:pb-36 bg-gradient-to-b from-white via-pearl-50 to-pearl-100/50">
+      <section className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-28 lg:pt-28 lg:pb-36 bg-gradient-to-b from-white via-pearl-50 to-pearl-100/50">
         <div className="absolute inset-0 bg-[radial-gradient(#4F46E5_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.04]" />
         
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-brand text-xs font-semibold mb-6 shadow-subtle animate-fadeIn">
-            <Sparkles className="w-4 h-4 text-indigo-light" />
-            <span>AI-Assisted Examination SaaS Architecture</span>
+        <div className="relative max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-brand text-xs font-semibold mb-6 shadow-subtle animate-fadeIn max-w-full">
+            <Sparkles className="w-4 h-4 text-indigo-light shrink-0" />
+            <span className="truncate">{t('landing.badge')}</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-midnight-950 max-w-4xl mx-auto leading-[1.12]">
-            Conduct & Evaluate Exams with <span className="bg-gradient-to-r from-indigo-brand via-electric-violet to-electric-blue bg-clip-text text-transparent">Flawless Precision</span>.
+          <h1 className="text-3xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-midnight-950 max-w-4xl mx-auto leading-[1.15]">
+            {t('landing.heroTitlePrefix')}{' '}
+            <span className="bg-gradient-to-r from-indigo-brand via-electric-violet to-electric-blue bg-clip-text text-transparent">
+              {t('landing.heroTitleHighlight')}
+            </span>
           </h1>
 
-          <p className="mt-6 text-base sm:text-lg text-midnight-600 max-w-2xl mx-auto leading-relaxed">
-            EvalTech empowers educators, schools, and enterprise institutions to build question banks, generate AI assessments, conduct secure live exams, and evaluate results instantly.
+          <p className="mt-5 text-sm sm:text-lg text-midnight-600 max-w-2xl mx-auto leading-relaxed">
+            {t('landing.heroSubtitle')}
           </p>
 
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link to="/register">
-              <Button variant="electric" size="lg" rightIcon={<ArrowRight className="w-5 h-5" />}>
-                Start Free Examination Workspace
+          <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 max-w-md sm:max-w-none mx-auto">
+            <Link to="/register" className="w-full sm:w-auto">
+              <Button variant="electric" size="lg" className="w-full sm:w-auto justify-center" rightIcon={<ArrowRight className="w-5 h-5" />}>
+                {t('landing.ctaPrimary')}
               </Button>
             </Link>
-            <Link to="/exam/join">
-              <Button variant="outline" size="lg" leftIcon={<Clock className="w-4 h-4 text-indigo-brand" />}>
-                Join Live Exam with Code
+            <Link to="/exam/join" className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full sm:w-auto justify-center" leftIcon={<Clock className="w-4 h-4 text-indigo-brand" />}>
+                {t('landing.ctaSecondary')}
               </Button>
             </Link>
           </div>
 
-          <div className="mt-12 flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs text-midnight-600">
+          <div className="mt-10 sm:mt-12 flex flex-wrap items-center justify-center gap-3 sm:gap-8 text-xs text-midnight-600">
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Free 10-Student Tier
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /> {t('landing.pill1')}
             </span>
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> No Credit Card Required
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /> {t('landing.pill2')}
             </span>
             <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Multi-Tenant Ready
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" /> {t('landing.pill3')}
             </span>
           </div>
         </div>
 
         {/* Interactive Dashboard / Examination Preview */}
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-16">
+        <div className="relative max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-12 sm:mt-16">
           <div className="rounded-2xl border border-pearl-300/80 bg-midnight-950 p-2 sm:p-3 shadow-2xl">
             {/* Window chrome header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-3 sm:px-4 py-2 border-b border-midnight-800 gap-2">
@@ -118,7 +123,7 @@ export const LandingPage: React.FC = () => {
                     activePreviewTab === 'exam' ? 'bg-indigo-brand text-white' : 'text-pearl-300 hover:text-white'
                   }`}
                 >
-                  Student Exam View
+                  {t('landing.tabExam')}
                 </button>
                 <button
                   onClick={() => setActivePreviewTab('analytics')}
@@ -126,7 +131,7 @@ export const LandingPage: React.FC = () => {
                     activePreviewTab === 'analytics' ? 'bg-indigo-brand text-white' : 'text-pearl-300 hover:text-white'
                   }`}
                 >
-                  Analytics & Results
+                  {t('landing.tabAnalytics')}
                 </button>
                 <button
                   onClick={() => setActivePreviewTab('ai')}
@@ -134,7 +139,7 @@ export const LandingPage: React.FC = () => {
                     activePreviewTab === 'ai' ? 'bg-indigo-brand text-white' : 'text-pearl-300 hover:text-white'
                   }`}
                 >
-                  AI Question Generator
+                  {t('landing.tabAi')}
                 </button>
               </div>
             </div>

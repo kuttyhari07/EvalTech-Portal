@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 import { QuestionItem, QuestionType, QuestionBankItem } from '../../types';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -35,6 +36,7 @@ import {
 import { ProgrammingQuestionModal } from '../../components/programming/ProgrammingQuestionModal';
 
 export const StaffQuestionBank: React.FC = () => {
+  const { t } = useLanguage();
   // Navigation: 'banks' view vs 'all-questions' view
   const [viewMode, setViewMode] = useState<'banks' | 'all-questions'>('banks');
 
@@ -651,8 +653,8 @@ export const StaffQuestionBank: React.FC = () => {
       {/* Top Header & Navigation Tabs */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-pearl-200">
         <div>
-          <h2 className="text-2xl font-extrabold text-midnight-950 tracking-tight flex items-center gap-2">
-            <span>Question Bank Management</span>
+          <h2 className="text-xl sm:text-2xl font-extrabold text-midnight-950 tracking-tight flex items-center gap-2">
+            <span>{t('teacher.questionBankTitle')}</span>
           </h2>
           <p className="text-xs text-midnight-600 mt-1">
             Create structured question banks for your subjects and store as many MCQs and Coding questions as needed.
@@ -706,14 +708,14 @@ export const StaffQuestionBank: React.FC = () => {
                 leftIcon={<Search className="w-4 h-4" />}
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="electric"
                 size="sm"
                 leftIcon={<FileUp className="w-4 h-4" />}
                 onClick={() => openDocImportModal()}
               >
-                Create Bank from PDF / File
+                {t('teacher.uploadDocBtn')}
               </Button>
               <Button
                 variant="primary"

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -39,6 +41,7 @@ export const StudentExamWelcome: React.FC = () => {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   const [examCode, setExamCode] = useState(code || '');
   const [exam, setExam] = useState<any>(null);
@@ -175,8 +178,11 @@ export const StudentExamWelcome: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 selection:bg-indigo-brand selection:text-white">
+    <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-8 sm:py-12 px-3 sm:px-6 lg:px-8 selection:bg-indigo-brand selection:text-white overflow-x-hidden">
       <div className="sm:mx-auto sm:w-full sm:max-w-lg">
+        <div className="flex justify-center mb-4">
+          <LanguageSwitcher showGuideButton />
+        </div>
         {/* Brand */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center gap-2 mb-2">
@@ -187,9 +193,9 @@ export const StudentExamWelcome: React.FC = () => {
               Eval<span className="text-indigo-brand">Tech</span>
             </span>
           </div>
-          <h2 className="text-xl font-extrabold text-midnight-900">Online Examination Entrance</h2>
+          <h2 className="text-xl font-extrabold text-midnight-900">{t('student.examEntrance')}</h2>
           <p className="text-xs text-midnight-600 mt-1">
-            Secure browser session with server-synchronized timing.
+            {t('student.examEntranceSub')}
           </p>
         </div>
 
@@ -205,7 +211,7 @@ export const StudentExamWelcome: React.FC = () => {
           <Card className="shadow-xl border-pearl-200">
             <CardContent className="pt-6 space-y-4">
               <Input
-                label="Enter 6-Character Exam Code"
+                label={t('student.enterExamCode')}
                 placeholder="e.g. EVT-842"
                 value={examCode}
                 onChange={(e) => setExamCode(e.target.value.toUpperCase())}
@@ -216,7 +222,7 @@ export const StudentExamWelcome: React.FC = () => {
                 onClick={() => fetchExamDetails(examCode)}
                 disabled={!examCode.trim()}
               >
-                Access Examination
+                {t('student.accessExam')}
               </Button>
             </CardContent>
           </Card>
@@ -390,7 +396,7 @@ export const StudentExamWelcome: React.FC = () => {
               {/* Student identification form */}
               <form onSubmit={handleStartExam} className="space-y-4">
                 <Input
-                  label="Your Full Name"
+                  label={t('auth.fullName')}
                   required
                   placeholder="e.g. Alexander Clark"
                   value={name}
@@ -399,7 +405,7 @@ export const StudentExamWelcome: React.FC = () => {
                 />
 
                 <Input
-                  label="Your Student Email Address"
+                  label={t('auth.emailLabel')}
                   type="email"
                   required
                   placeholder="alexander@university.edu"
@@ -409,7 +415,7 @@ export const StudentExamWelcome: React.FC = () => {
                 />
 
                 <Input
-                  label="Roll / Student ID Number"
+                  label={t('student.rollNoLabel')}
                   placeholder="e.g. 21CS042"
                   value={rollNo}
                   onChange={(e) => setRollNo(e.target.value)}
@@ -418,7 +424,7 @@ export const StudentExamWelcome: React.FC = () => {
 
                 {exam.requireStartPassword && (
                   <Input
-                    label="Exam Start Password"
+                    label={t('student.startPasswordLabel')}
                     type="password"
                     required
                     placeholder="Enter start password from instructor"
@@ -431,17 +437,17 @@ export const StudentExamWelcome: React.FC = () => {
 
                 {/* AI Face & Voice Proctoring Notice & Device Check */}
                 <div className="p-4 rounded-xl bg-midnight-950 text-white border border-indigo-500/40 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 rounded-lg bg-indigo-500/20 flex items-center justify-center text-indigo-400">
                         <Camera className="w-4 h-4" />
                       </div>
                       <span className="text-xs font-bold text-white uppercase tracking-wider">
-                        AI Proctoring Active
+                        {t('student.proctoringActive')}
                       </span>
                     </div>
                     <Badge variant="warning" className="text-[10px]">
-                      5 Strikes Auto-Submit
+                      {t('student.strikesBadge')}
                     </Badge>
                   </div>
 
@@ -515,7 +521,7 @@ export const StudentExamWelcome: React.FC = () => {
                     isLoading={starting}
                     rightIcon={<ArrowRight className="w-4 h-4" />}
                   >
-                    Start Live Examination
+                    {t('student.startExamBtn')}
                   </Button>
                 </div>
               </form>

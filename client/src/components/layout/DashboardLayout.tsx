@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../ui/LanguageSwitcher';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import {
@@ -23,6 +25,7 @@ import {
 
 export const DashboardLayout: React.FC = () => {
   const { user, organization, logout } = useAuth();
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -36,34 +39,34 @@ export const DashboardLayout: React.FC = () => {
   const getNavLinks = () => {
     if (user?.role === 'super_admin') {
       return [
-        { name: 'Global Overview', path: '/admin', icon: LayoutDashboard },
-        { name: 'Organizations', path: '/admin/tenants', icon: Building2 },
-        { name: 'Platform Users', path: '/admin/users', icon: Users },
-        { name: 'Subscription Plans', path: '/admin/plans', icon: CreditCard },
-        { name: 'Audit Logs', path: '/admin/audit-logs', icon: Shield },
-        { name: 'System Settings', path: '/admin/settings', icon: Settings },
+        { name: t('sidebar.adminOverview'), path: '/admin', icon: LayoutDashboard },
+        { name: t('sidebar.tenants'), path: '/admin/tenants', icon: Building2 },
+        { name: t('sidebar.users'), path: '/admin/users', icon: Users },
+        { name: t('sidebar.plans'), path: '/admin/plans', icon: CreditCard },
+        { name: t('sidebar.auditLogs'), path: '/admin/audit-logs', icon: Shield },
+        { name: t('sidebar.settings'), path: '/admin/settings', icon: Settings },
       ];
     }
 
     if (user?.role === 'org_admin') {
       return [
-        { name: 'Institution Overview', path: '/org', icon: LayoutDashboard },
-        { name: 'Staff Management', path: '/org/staff', icon: UserCheck },
-        { name: 'Classes & Departments', path: '/org/classes', icon: BookOpen },
-        { name: 'Student Roster', path: '/org/students', icon: Users },
-        { name: 'Subscription & Quota', path: '/org/billing', icon: CreditCard },
+        { name: t('sidebar.orgOverview'), path: '/org', icon: LayoutDashboard },
+        { name: t('sidebar.orgStaff'), path: '/org/staff', icon: UserCheck },
+        { name: t('sidebar.orgClasses'), path: '/org/classes', icon: BookOpen },
+        { name: t('sidebar.students'), path: '/org/students', icon: Users },
+        { name: t('sidebar.billing'), path: '/org/billing', icon: CreditCard },
       ];
     }
 
     // Default: Staff / Teacher
     return [
-      { name: 'Overview', path: '/staff', icon: LayoutDashboard },
-      { name: 'My Classes', path: '/staff/classes', icon: BookOpen },
-      { name: 'Student Roster', path: '/staff/students', icon: Users },
-      { name: 'Question Bank', path: '/staff/questions', icon: FileQuestion },
-      { name: 'Examinations', path: '/staff/exams', icon: ClipboardList },
-      { name: 'Results & Reports', path: '/staff/results', icon: BarChart3 },
-      { name: 'Subscription & Quota', path: '/staff/billing', icon: CreditCard },
+      { name: t('sidebar.overview'), path: '/staff', icon: LayoutDashboard },
+      { name: t('sidebar.classes'), path: '/staff/classes', icon: BookOpen },
+      { name: t('sidebar.students'), path: '/staff/students', icon: Users },
+      { name: t('sidebar.questions'), path: '/staff/questions', icon: FileQuestion },
+      { name: t('sidebar.exams'), path: '/staff/exams', icon: ClipboardList },
+      { name: t('sidebar.results'), path: '/staff/results', icon: BarChart3 },
+      { name: t('sidebar.billing'), path: '/staff/billing', icon: CreditCard },
     ];
   };
 
@@ -76,21 +79,26 @@ export const DashboardLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-pearl-50 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-pearl-50 flex flex-col lg:flex-row overflow-x-hidden">
       {/* Mobile Top Header */}
-      <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-midnight-950 text-white border-b border-midnight-800">
-        <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="EvalTech" className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-white/20" />
-          <span className="text-lg font-bold">
+      <div className="lg:hidden flex items-center justify-between px-3 py-2.5 bg-midnight-950 text-white border-b border-midnight-800 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <img src="/logo.png" alt="EvalTech" className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-white/20 shrink-0" />
+          <span className="text-base sm:text-lg font-bold truncate">
             Eval<span className="text-indigo-glow">Tech</span>
           </span>
         </div>
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="p-2 rounded-lg bg-midnight-800 text-pearl-200"
-        >
-          {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <LanguageSwitcher dark compact showGuideButton />
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label="Toggle sidebar navigation"
+            className="p-2 rounded-lg bg-midnight-800 text-pearl-200"
+          >
+            {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Backdrop Overlay */}
@@ -124,7 +132,7 @@ export const DashboardLayout: React.FC = () => {
           {/* Navigation Links */}
           <div className="mt-6 space-y-1">
             <p className="text-[10px] uppercase font-bold tracking-wider text-pearl-300/50 px-3 pb-2">
-              Menu
+              {t('nav.menu')}
             </p>
             {navLinks.map((item) => {
               const Icon = item.icon;
@@ -167,7 +175,8 @@ export const DashboardLayout: React.FC = () => {
             </div>
             <button
               onClick={handleLogout}
-              title="Sign Out"
+              title={t('nav.signOut')}
+              aria-label={t('nav.signOut')}
               className="p-1.5 rounded-lg text-pearl-300/70 hover:text-rose-400 hover:bg-midnight-800 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
@@ -176,40 +185,35 @@ export const DashboardLayout: React.FC = () => {
         </div>
       </aside>
 
-      {/* Mobile Backdrop Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-midnight-950/70 backdrop-blur-xs lg:hidden transition-opacity"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 bg-white border-b border-pearl-200 px-4 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 truncate">
+        <header className="sticky top-0 z-20 bg-white border-b border-pearl-200 px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 truncate">
             <h1 className="text-sm sm:text-base font-bold text-midnight-900 capitalize truncate">
-              {location.pathname.split('/').pop()?.replace('-', ' ') || 'Dashboard'}
+              {location.pathname.split('/').pop()?.replace('-', ' ') || t('sidebar.overview')}
             </h1>
             {organization && (
-              <span className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-pearl-100 text-midnight-700 font-medium truncate max-w-[180px]">
+              <span className="hidden md:inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md bg-pearl-100 text-midnight-700 font-medium truncate max-w-[180px]">
                 <Building2 className="w-3.5 h-3.5 text-indigo-brand shrink-0" />
                 <span className="truncate">{organization.name}</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="hidden lg:block">
+              <LanguageSwitcher showGuideButton compact />
+            </div>
             <Link to="/exam/join">
               <Button
                 variant="outline"
                 size="sm"
                 leftIcon={<Sparkles className="w-3.5 h-3.5 text-indigo-brand" />}
-                className="text-xs h-8 sm:h-9 px-2.5 sm:px-3"
+                className="text-xs h-8 sm:h-9 px-2 sm:px-3"
               >
-                <span className="hidden sm:inline">Join Exam Preview</span>
-                <span className="sm:hidden">Join Exam</span>
+                <span className="hidden sm:inline">{t('nav.joinExamPreview')}</span>
+                <span className="sm:hidden">{t('nav.attendExam')}</span>
               </Button>
             </Link>
           </div>

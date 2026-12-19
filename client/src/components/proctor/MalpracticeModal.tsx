@@ -11,6 +11,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { MalpracticeViolation } from '../../hooks/useAIProctor';
+import { useLanguage } from '../../context/LanguageContext';
 import { Button } from '../ui/Button';
 
 interface MalpracticeModalProps {
@@ -29,6 +30,20 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
   onDismiss,
 }) => {
   const [countdown, setCountdown] = useState(3);
+  const { t, speak, autoSpeak } = useLanguage();
+
+  useEffect(() => {
+    if (violation && autoSpeak) {
+      const strikeNum = violation.strikeNumber || warningCount;
+      const headline =
+        strikeNum >= maxStrikes || isTerminated
+          ? t('proctor.terminatedTitle')
+          : strikeNum >= maxStrikes - 1
+          ? t('proctor.finalWarningTitle')
+          : t('proctor.warningTitle');
+      speak(`${headline}. ${t('proctor.strikeOf', { strike: strikeNum, max: maxStrikes })}. ${violation.title}. ${violation.reason}`);
+    }
+  }, [violation, warningCount, maxStrikes, isTerminated, autoSpeak, speak, t]);
 
   useEffect(() => {
     if (isTerminated) {
@@ -97,13 +112,13 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
             <div>
               <h3 className="text-base font-extrabold tracking-tight uppercase">
                 {isFinalStrike
-                  ? '🛑 Examination Terminated'
+                  ? `🛑 ${t('proctor.terminatedTitle')}`
                   : isNearFinal
-                  ? '⚠️ Final Malpractice Warning'
-                  : '⚠️ Malpractice Warning'}
+                  ? `⚠️ ${t('proctor.finalWarningTitle')}`
+                  : `⚠️ ${t('proctor.warningTitle')}`}
               </h3>
               <p className="text-xs font-semibold opacity-90">
-                Strike {strikeNumber} of {maxStrikes} Recorded
+                {t('proctor.strikeOf', { strike: strikeNumber, max: maxStrikes })}
               </p>
             </div>
           </div>
@@ -157,7 +172,7 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
           ) : (
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-1.5">
               <span className="font-bold block text-amber-300">
-                {maxStrikes - strikeNumber} Warning{maxStrikes - strikeNumber === 1 ? '' : 's'} Remaining
+                {t('proctor.warningsRemaining', { remaining: maxStrikes - strikeNumber })}
               </span>
               <p className="leading-relaxed text-[11px]">
                 {isNearFinal
@@ -168,18 +183,31 @@ export const MalpracticeModal: React.FC<MalpracticeModalProps> = ({
           )}
 
           {/* Footer Actions */}
-          {!isFinalStrike && (
-            <div className="pt-2 flex justify-end">
+          <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto font-bold border-white/20 text-pearl-100 hover:bg-white/10"
+              onClick={() =>
+                speak(
+                  `${isFinalStrike ? t('proctor.terminatedTitle') : t('proctor.warningTitle')}. ${t('proctor.strikeOf', { strike: strikeNumber, max: maxStrikes })}. ${violation.title}. ${violation.reason}`
+                )
+              }
+              leftIcon={<Volume2 className="w-4 h-4" />}
+            >
+              {t('exam.readAlertAloud')}
+            </Button>
+            {!isFinalStrike && (
               <Button
                 variant={isNearFinal ? 'danger' : 'primary'}
                 className="w-full sm:w-auto font-bold py-2.5 px-6 shadow-lg"
                 onClick={onDismiss}
                 leftIcon={<CheckCircle className="w-4 h-4" />}
               >
-                I Understand & Resume Exam
+                {t('proctor.understandResume')}
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

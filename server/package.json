@@ -8,6 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:perf": "tsx scripts/loadTest200.ts",
     "db:clean": "ts-node src/scripts/cleanDatabase.ts"
   },
   "dependencies": {

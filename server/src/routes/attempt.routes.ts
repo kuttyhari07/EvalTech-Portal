@@ -12,7 +12,7 @@ router.post('/:id/event', AttemptController.recordClientEvent);
 router.post('/:id/snapshot', AttemptController.recordWebcamSnapshot);
 router.get('/:id/alerts', AttemptController.getProctorAlerts);
 router.post('/:id/alerts/:alertId/ack', AttemptController.acknowledgeProctorAlert);
-router.post('/:id/submit', verifySafeExamBrowser, AttemptController.submitAttempt);
+router.post('/:id/submit', AttemptController.submitAttempt);
 
 export default router;
 
