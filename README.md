@@ -18,6 +18,81 @@ EvalTech is a multi-tenant online examination and evaluation platform built with
 
 ---
 
+## One-Page Architecture Diagram
+
+```
++---------------------------------------------------------------------------------------------------+
+|                         CLIENT TIER (React 18 + Vite + TypeScript + Tailwind)                     |
+|  [Multi-Tenant Portals]     [R1 SEB Exam Runner]       [R2 AI Studio]        [R5 Accessibility]   |
+|   - Super Admin / Org        - 30s Auto-Save & Resume   - PDF/DOCX Upload     - EN / TE / HI / TA |
+|   - Staff Dashboard          - 60s Webcam Snapshots     - Rubric Grader       - Web Speech TTS    |
+|   - Student Portal           - 5-Strike AI Proctor HUD  - Monaco Code IDE     - 360px Mobile UI   |
++------------------------------------------------+--------------------------------------------------+
+                                                 | HTTPS / REST API (JWT Cookie + Bearer + Rate Limit)
+                                                 v
++---------------------------------------------------------------------------------------------------+
+|                     API & SECURITY GATEWAY (Node.js + Express + TypeScript)                       |
+|  [R4 Auth & Security Middleware]          [NFR High-Concurrency Coalescing]                       |
+|   - Helmet, Strict CORS, Zod Validation    - 6ms Micro-Batch $in Read Loaders (batchCoalescer)    |
+|   - 4-Role RBAC (403 Wrong Role)           - MongoDB bulkWrite Queue & 5s Metadata TTL Cache      |
+|   - Route Rate Limiter (429 Exceeded)      - Non-Blocking Post-Response Evaluation & Email Async  |
+|   - Immutable Admin Audit Log Table                                                               |
++----------+-------------------------+---------------------------+--------------------+-------------+
+           |                         |                           |                    |
+           v                         v                           v                    v
++--------------------+   +-----------------------+   +-----------------------+  +-------------------+
+| R1/R2 Exam Engine  |   | R2 AI & Code Sandbox  |   | R3 Analytics & Export |  | Delivery & Billing|
+| - Shuffle Q & Opts |   | - Gemini AI Gen/Grade |   | - Item Difficulty (p) |  | - Brevo / Resend  |
+| - Timer Sync       |   | - Calibration (+/-1)  |   | - Kelley Discrim. (D) |  |   / SMTP Failover |
+| - Proctor Alerts   |   | - Local Sandbox /     |   | - Topic Weakness PDF  |  | - Razorpay / UPI  |
+| - Telemetry Log    |   |   Judge0 CE Testcases |   | - CSV / Sheets / Cert |  |   Webhooks        |
++---------+----------+   +-----------+-----------+   +-----------+-----------+  +-------------------+
+          |                          |                           |
+          +--------------------------+---------------------------+
+                                     | Mongoose ODM + Connection Pool
+                                     v
++---------------------------------------------------------------------------------------------------+
+|                              DATA LAYER (MongoDB / MongoDB Atlas)                                 |
+|  Collections: Users, Organizations, Classes, Students, QuestionBanks, Questions, Exams,           |
+|               ExamAttempts (Answers/ProctorLogs/Alerts), AuditLogs, Subscriptions                 |
++---------------------------------------------------------------------------------------------------+
+```
+
+```mermaid
+flowchart TB
+  subgraph Client["Client Tier (React 18 + Vite + TS)"]
+    UI["Portals: Admin / Staff / Student"]
+    SEB["R1 Safe Exam Runner (SEB + AI Proctor + Auto-Save)"]
+    R5["R5 i18n (EN/TE/HI/TA) + Web Speech TTS + 360px Mobile"]
+  end
+
+  subgraph Gateway["Express API & R4 Security Gateway (Node.js + TS)"]
+    SEC["RBAC (403) + Zod + Rate Limiter (429) + AuditLog"]
+    PERF["NFR Batch Coalescer (6ms $in / bulkWrite / 5s TTL Cache)"]
+  end
+
+  subgraph Services["Domain & AI Services"]
+    AI["R2 Gemini AI Generator, Rubric Grader & Sandbox/Judge0"]
+    AN["R3 Difficulty/Discrimination Analytics, CSV/Sheets & PDF Certs"]
+    PRO["R1 Telemetry, Webcam Snapshots & Direct Proctor Alerts"]
+  end
+
+  DB[("MongoDB / Atlas")]
+
+  UI --> SEC
+  SEB --> SEC
+  R5 --> UI
+  SEC --> PERF
+  PERF --> AI
+  PERF --> AN
+  PERF --> PRO
+  AI --> DB
+  AN --> DB
+  PRO --> DB
+```
+
+---
+
 ## Technology Stack
 
 | Layer | Technologies |

@@ -46,6 +46,7 @@ app.set('trust proxy', 1);
 
 // Security & Parsing Middleware
 app.use(helmet({
+  contentSecurityPolicy: false,
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(
@@ -83,10 +84,13 @@ if (config.NODE_ENV !== 'test') {
 }
 
 // Global API rate limit
-// Root Health & Service Status (for Render / Hosting health check)
-app.get('/', (_req, res) => {
-  res.status(200).json({ status: 'ok', name: 'EvalTech API Service', version: '1.0.0' });
-});
+// Root Health & Service Status when running API-only (skip when client/dist SPA is served)
+const clientDistPath = path.resolve(__dirname, '../../client/dist');
+if (!fs.existsSync(clientDistPath)) {
+  app.get('/', (_req, res) => {
+    res.status(200).json({ status: 'ok', name: 'EvalTech API Service', version: '1.0.0' });
+  });
+}
 
 app.use('/api', generalLimiter);
 
@@ -116,8 +120,7 @@ app.post('/api/verify-payment', optionalAuthenticate, SubscriptionController.ver
 
 // Centralized Error Handling
 
-// Serve static client assets if built (enables full SPA hosting on Render)
-const clientDistPath = path.resolve(__dirname, '../../client/dist');
+// Serve static client assets if built (enables full SPA hosting on Render & Docker)
 if (fs.existsSync(clientDistPath)) {
   app.use(express.static(clientDistPath));
   app.get('*', (req, res, next) => {
