@@ -81,7 +81,7 @@ export const DashboardLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-pearl-50 flex flex-col lg:flex-row overflow-x-hidden">
       {/* Mobile Top Header */}
-      <div className="lg:hidden flex items-center justify-between px-3 py-2.5 bg-white text-midnight-950 border-b border-pearl-200 gap-2">
+      <div className="lg:hidden flex items-center justify-between px-3 py-2.5 bg-gradient-to-r from-indigo-100/90 via-indigo-50 to-violet-100/90 text-midnight-950 border-b border-indigo-200/80 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-base sm:text-lg font-extrabold tracking-tight text-midnight-950 truncate">
             Eval<span className="text-indigo-brand">Tech</span>
@@ -93,7 +93,7 @@ export const DashboardLayout: React.FC = () => {
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             aria-label="Toggle sidebar navigation"
-            className="p-2 rounded-lg bg-pearl-100 text-midnight-700 hover:bg-pearl-200"
+            className="p-2 rounded-lg bg-white/80 text-indigo-950 border border-indigo-200 hover:bg-white"
           >
             {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -110,18 +110,18 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white text-midnight-800 flex flex-col justify-between border-r border-pearl-200 transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-gradient-to-b from-indigo-100/85 via-indigo-50/95 to-violet-50/90 text-midnight-800 flex flex-col justify-between border-r border-indigo-200/90 transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="p-5 flex flex-col flex-1 overflow-y-auto">
           {/* Brand */}
-          <div className="hidden lg:flex items-center gap-2.5 pb-5 border-b border-pearl-200">
+          <div className="hidden lg:flex items-center gap-2.5 pb-5 border-b border-indigo-200/75">
             <div>
               <span className="text-xl font-extrabold tracking-tight text-midnight-950 block">
                 Eval<span className="text-indigo-brand">Tech</span>
               </span>
-              <span className="text-[10px] text-midnight-500 font-mono tracking-wider uppercase">
+              <span className="text-[10px] text-indigo-900/70 font-mono tracking-wider uppercase font-semibold">
                 {organization?.name || 'SaaS Examination'}
               </span>
             </div>
@@ -129,7 +129,7 @@ export const DashboardLayout: React.FC = () => {
 
           {/* Navigation Links */}
           <div className="mt-5 space-y-1">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-midnight-400 px-3 pb-2">
+            <p className="text-[10px] uppercase font-bold tracking-wider text-indigo-900/50 px-3 pb-2">
               {t('nav.menu')}
             </p>
             {navLinks.map((item) => {
@@ -141,13 +141,13 @@ export const DashboardLayout: React.FC = () => {
                   key={item.path}
                   to={item.path}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                     isActive
-                      ? 'bg-indigo-brand text-white shadow-sm'
-                      : 'text-midnight-700 hover:bg-pearl-100 hover:text-midnight-950'
+                      ? 'bg-gradient-to-r from-indigo-brand to-electric-violet text-white shadow-md shadow-indigo-500/20'
+                      : 'text-indigo-950/80 hover:bg-white/80 hover:text-indigo-brand'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-midnight-500'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-indigo-600/80'}`} />
                   {item.name}
                 </Link>
               );
@@ -156,10 +156,10 @@ export const DashboardLayout: React.FC = () => {
         </div>
 
         {/* User Card & Logout */}
-        <div className="p-4 border-t border-pearl-200 bg-pearl-50/70">
+        <div className="p-4 border-t border-indigo-200/80 bg-white/70 backdrop-blur-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-brand font-bold text-xs shrink-0">
+              <div className="w-8 h-8 rounded-full bg-indigo-100 border border-indigo-300 flex items-center justify-center text-indigo-brand font-bold text-xs shrink-0">
                 {user?.name.charAt(0).toUpperCase()}
               </div>
               <div className="truncate">
@@ -175,7 +175,7 @@ export const DashboardLayout: React.FC = () => {
               onClick={handleLogout}
               title={t('nav.signOut')}
               aria-label={t('nav.signOut')}
-              className="p-1.5 rounded-lg text-midnight-500 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+              className="p-1.5 rounded-lg text-indigo-900/60 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -186,7 +186,7 @@ export const DashboardLayout: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 bg-white border-b border-pearl-200 px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-20 bg-gradient-to-r from-indigo-50/95 via-white/95 to-violet-50/95 backdrop-blur-md border-b border-indigo-200/80 px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 truncate">
             <h1 className="text-sm sm:text-base font-bold text-midnight-900 capitalize truncate">
               {location.pathname.split('/').pop()?.replace('-', ' ') || t('sidebar.overview')}

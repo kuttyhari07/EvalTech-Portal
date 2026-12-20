@@ -262,7 +262,7 @@ export const PracticeArena: React.FC = () => {
   return (
     <div className="min-h-screen bg-pearl-50 text-midnight-900 selection:bg-indigo-brand selection:text-white pb-16">
       {/* Top Navbar */}
-      <header className="bg-white text-midnight-900 border-b border-pearl-200 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+      <header className="bg-gradient-to-r from-indigo-50/95 via-white/95 to-violet-50/95 backdrop-blur-md text-midnight-900 border-b border-indigo-200/80 px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to="/student/dashboard" className="flex items-center gap-2">
             <span className="text-xl font-extrabold text-midnight-950 tracking-tight">

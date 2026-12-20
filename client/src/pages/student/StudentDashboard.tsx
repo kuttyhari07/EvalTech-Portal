@@ -243,7 +243,7 @@ export const StudentDashboard: React.FC = () => {
   return (
     <div className="min-h-screen bg-pearl-50 text-midnight-900 selection:bg-indigo-brand selection:text-white flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white text-midnight-900 border-b border-pearl-200 px-3 sm:px-8 py-3 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-indigo-50/95 via-white/95 to-violet-50/95 backdrop-blur-md text-midnight-900 border-b border-indigo-200/80 px-3 sm:px-8 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link to="/student/dashboard" className="flex items-center gap-2 shrink-0">
             <span className="text-base sm:text-xl font-extrabold text-midnight-950 tracking-tight">

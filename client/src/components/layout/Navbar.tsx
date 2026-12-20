@@ -21,7 +21,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <nav className="sticky top-0 z-40 w-full border-b border-pearl-200/80 bg-white/90 backdrop-blur-md">
+    <nav className="sticky top-0 z-40 w-full border-b border-indigo-200/80 bg-gradient-to-r from-indigo-50/95 via-white/95 to-violet-50/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Brand Logo */}

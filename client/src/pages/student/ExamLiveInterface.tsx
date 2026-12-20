@@ -1011,7 +1011,7 @@ export const StudentExamLive: React.FC = () => {
       )}
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white text-midnight-900 border-b border-pearl-200 px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-indigo-50/95 via-white/95 to-violet-50/95 backdrop-blur-md text-midnight-900 border-b border-indigo-200/80 px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             type="button"
