@@ -165,7 +165,9 @@ export const GlobalVoiceAssistant: React.FC = () => {
   return (
     <div
       data-voice-assistant="true"
-      className="fixed bottom-3 left-3 z-40 max-w-[calc(100vw-24px)]"
+      className={`fixed z-40 max-w-[calc(100vw-24px)] ${
+        isLiveExamRoute ? 'bottom-3 left-3' : 'bottom-4 right-4'
+      }`}
     >
       {!isOpen ? (
         <div className="flex items-center gap-1.5">
@@ -177,13 +179,13 @@ export const GlobalVoiceAssistant: React.FC = () => {
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full shadow-lg border text-xs font-bold transition-all ${
               isSpeaking
                 ? 'bg-rose-600 text-white border-rose-500 animate-pulse'
-                : 'bg-midnight-950 text-white border-indigo-500/50 hover:bg-midnight-900'
+                : 'bg-white text-midnight-900 border-pearl-300 hover:bg-pearl-50'
             }`}
           >
             {isSpeaking ? (
               <VolumeX className="w-3.5 h-3.5 shrink-0" />
             ) : (
-              <Volume2 className="w-3.5 h-3.5 text-indigo-glow shrink-0" />
+              <Volume2 className="w-3.5 h-3.5 text-indigo-brand shrink-0" />
             )}
             <span>{isSpeaking ? t('voice.stop') : t('voice.assistant')}</span>
           </button>
