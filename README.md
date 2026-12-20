@@ -110,7 +110,7 @@ npm start
 | Command | Purpose |
 |---|---|
 | `npm test` | Run all automated Vitest unit & integration test suites in one command |
-| `npm run test:coverage` | Run Vitest suites with V8 coverage summary (requires `@vitest/coverage-v8` if checking coverage thresholds) |
+| `npm run test:coverage` | Run Vitest suites with V8 coverage summary |
 | `npm run test:perf` | Benchmark **200 simultaneous student exam submissions** against `POST /api/attempts/:id/submit`, verifying all 200 succeed with **p95 latency < 1000 ms** |
 | `npm run test:e2e` | Run Playwright E2E flow (`tests/r5-nfr-flow.spec.ts`) checking onboarding, TE/HI/TA/EN switching, TTS, and 360px zero-overflow responsiveness |
 
