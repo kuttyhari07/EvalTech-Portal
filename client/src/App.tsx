@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { OnboardingModal } from './components/ui/OnboardingModal';
+import { GlobalVoiceAssistant } from './components/ui/GlobalVoiceAssistant';
 import { AppRoutes } from './routes/AppRoutes';
 
 const queryClient = new QueryClient({
@@ -25,6 +26,7 @@ export const App: React.FC = () => {
           <AuthProvider>
             <AppRoutes />
             <OnboardingModal />
+            <GlobalVoiceAssistant />
           </AuthProvider>
         </LanguageProvider>
       </BrowserRouter>

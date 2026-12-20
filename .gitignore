@@ -23,3 +23,6 @@ coverage/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Final submission bundle
+final-submission/

@@ -1270,18 +1270,34 @@ export const StudentExamLive: React.FC = () => {
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleReview(currentQ.id)}
-                    className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded transition-colors ${
-                      isCurrentMarked
-                        ? 'bg-purple-100 text-indigo-brand border border-indigo-brand/40'
-                        : 'bg-pearl-100 text-midnight-600 hover:bg-pearl-200'
-                    }`}
-                  >
-                    <Bookmark className={`w-3.5 h-3.5 ${isCurrentMarked ? 'fill-current' : ''}`} />
-                    <span>{isCurrentMarked ? 'Marked for Review' : 'Mark for Review'}</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const optsText = (currentQ.options || [])
+                          .map((opt: any, idx: number) => `${idx + 1}. ${opt.text}`)
+                          .join('. ');
+                        speak(`${currentQ.text}. ${optsText}`);
+                      }}
+                      className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-indigo-50 text-indigo-brand border border-indigo-200 hover:bg-indigo-100 transition-colors"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{t('voice.speakQuestion')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleReview(currentQ.id)}
+                      className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded transition-colors ${
+                        isCurrentMarked
+                          ? 'bg-purple-100 text-indigo-brand border border-indigo-brand/40'
+                          : 'bg-pearl-100 text-midnight-600 hover:bg-pearl-200'
+                      }`}
+                    >
+                      <Bookmark className={`w-3.5 h-3.5 ${isCurrentMarked ? 'fill-current' : ''}`} />
+                      <span>{isCurrentMarked ? 'Marked for Review' : 'Mark for Review'}</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Question Text with Anti-Cheating Copy Prevention */}

@@ -16,6 +16,9 @@ interface LanguageContextValue {
   setAutoSpeak: (enabled: boolean) => void;
   speak: (text: string) => boolean;
   stopVoice: () => void;
+  isSpeaking: boolean;
+  autoNarratePages: boolean;
+  setAutoNarratePages: (enabled: boolean) => void;
   showOnboarding: boolean;
   openOnboarding: () => void;
   closeOnboarding: (markDone?: boolean) => void;
@@ -23,6 +26,7 @@ interface LanguageContextValue {
 
 const LANG_STORAGE_KEY = 'evaltech_language';
 const AUTO_SPEAK_KEY = 'evaltech_auto_speak';
+const AUTO_NARRATE_KEY = 'evaltech_auto_narrate_pages';
 const ONBOARDING_DONE_KEY = 'evaltech_onboarding_done';
 
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
@@ -53,6 +57,15 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   });
 
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [autoNarratePages, setAutoNarratePagesState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(AUTO_NARRATE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = LANGUAGE_META[language]?.speechLocale || 'en';
@@ -74,6 +87,17 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch {}
   }, []);
 
+  const setAutoNarratePages = useCallback((enabled: boolean) => {
+    setAutoNarratePagesState(enabled);
+    if (!enabled) {
+      stopSpeaking();
+      setIsSpeaking(false);
+    }
+    try {
+      localStorage.setItem(AUTO_NARRATE_KEY, String(enabled));
+    } catch {}
+  }, []);
+
   const t = useCallback(
     (key: TranslationKey, vars?: Record<string, string | number>): string => {
       const dict = translations[language] || translations.en;
@@ -90,24 +114,32 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const speak = useCallback(
     (text: string): boolean => {
-      return speakText(text, language);
+      return speakText(text, language, {
+        onStart: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+      });
     },
     [language]
   );
+
+  const stopVoice = useCallback(() => {
+    stopSpeaking();
+    setIsSpeaking(false);
+  }, []);
 
   const openOnboarding = useCallback(() => {
     setShowOnboarding(true);
   }, []);
 
   const closeOnboarding = useCallback((markDone = true) => {
-    stopSpeaking();
+    stopVoice();
     setShowOnboarding(false);
     if (markDone) {
       try {
         localStorage.setItem(ONBOARDING_DONE_KEY, 'true');
       } catch {}
     }
-  }, []);
+  }, [stopVoice]);
 
   return (
     <LanguageContext.Provider
@@ -119,7 +151,10 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         autoSpeak,
         setAutoSpeak,
         speak,
-        stopVoice: stopSpeaking,
+        stopVoice,
+        isSpeaking,
+        autoNarratePages,
+        setAutoNarratePages,
         showOnboarding,
         openOnboarding,
         closeOnboarding,

@@ -176,6 +176,16 @@ export const translations = {
     'onboarding.step4Desc': 'AI evaluates coding test cases and descriptive answers using rubrics and model answers, while teachers can send direct warnings straight to a student exam screen.',
     'onboarding.step5Title': '5. Analytics, Exports & Certificates',
     'onboarding.step5Desc': 'View per-question difficulty, discrimination index, and topic weaknesses. Export to CSV or Google Sheets, and download verified PDF certificates upon passing.',
+
+    // Global AI Voice Assistant
+    'voice.assistant': 'AI Voice',
+    'voice.readPage': 'Read Page Aloud',
+    'voice.stop': 'Stop Voice',
+    'voice.speakQuestion': 'Read Question',
+    'voice.micCommand': 'Voice Command',
+    'voice.listening': 'Listening...',
+    'voice.autoNarrate': 'Auto-Read Pages',
+    'voice.unsupportedMic': 'Voice commands need a Chromium/Edge browser microphone.',
   },
 
   te: {
@@ -334,6 +344,15 @@ export const translations = {
     'onboarding.step4Desc': 'కోడింగ్ టెస్ట్ కేసులు మరియు వివరణాత్మక సమాధానాలను AI రూబ్రిక్ ద్వారా గ్రేడ్ చేస్తుంది. ఉపాధ్యాయులు నిర్దిష్ట విద్యార్థి స్క్రీన్‌కు నేరుగా హెచ్చరికలు పంపవచ్చు.',
     'onboarding.step5Title': '5. విశ్లేషణలు, ఎక్స్‌పోర్ట్ & సర్టిఫికేట్లు',
     'onboarding.step5Desc': 'ప్రతి ప్రశ్న కష్టతరం, అంశాల బలహీనతలు చూడండి. CSV లేదా గూగుల్ షీట్స్‌కు ఎక్స్‌పోర్ట్ చేసి, ఉత్తీర్ణులైన వారికి సర్టిఫికేట్ PDF డౌన్‌లోడ్ చేయండి.',
+
+    'voice.assistant': 'AI వాయిస్',
+    'voice.readPage': 'పేజీని బిగ్గరగా చదవండి',
+    'voice.stop': 'వాయిస్ ఆపండి',
+    'voice.speakQuestion': 'ప్రశ్నను చదవండి',
+    'voice.micCommand': 'వాయిస్ కమాండ్',
+    'voice.listening': 'వింటోంది...',
+    'voice.autoNarrate': 'ఆటో-రీడ్ పేజీలు',
+    'voice.unsupportedMic': 'వాయిస్ కమాండ్‌లకు Chrome లేదా Edge మైక్రోఫోన్ అవసరం.',
   },
 
   hi: {
@@ -492,6 +511,15 @@ export const translations = {
     'onboarding.step4Desc': 'AI टेस्ट केस और मॉडल उत्तर/रूब्रिक के आधार पर मूल्यांकन करता है, और शिक्षक किसी विशेष छात्र की परीक्षा स्क्रीन पर सीधे चेतावनी भेज सकते हैं।',
     'onboarding.step5Title': '5. एनालिटिक्स, एक्सपोर्ट और प्रमाणपत्र',
     'onboarding.step5Desc': 'हर प्रश्न की कठिनाई, विभेदन सूचकांक और विषय-वार कमजोरी देखें। CSV या गूगल शीट्स में एक्सपोर्ट करें और उत्तीर्ण होने पर प्रमाणपत्र PDF डाउनलोड करें।',
+
+    'voice.assistant': 'AI वॉइस',
+    'voice.readPage': 'पेज सुनें',
+    'voice.stop': 'आवाज़ रोकें',
+    'voice.speakQuestion': 'प्रश्न सुनें',
+    'voice.micCommand': 'वॉइस कमांड',
+    'voice.listening': 'सुन रहा है...',
+    'voice.autoNarrate': 'ऑटो-रीड पेज',
+    'voice.unsupportedMic': 'वॉइस कमांड के लिए Chrome या Edge माइक्रोफ़ोन आवश्यक है।',
   },
 
   ta: {
@@ -650,6 +678,15 @@ export const translations = {
     'onboarding.step4Desc': 'சோதனை வழக்குகள் மற்றும் ரூப்ரிக் அடிப்படையில் AI மதிப்பீடு செய்கிறது. ஆசிரியர்கள் குறிப்பிட்ட மாணவரின் தேர்வுத் திரையில் நேரடியாக எச்சரிக்கை அனுப்பலாம்.',
     'onboarding.step5Title': '5. பகுப்பாய்வு, ஏற்றுமதி & சான்றிதழ்கள்',
     'onboarding.step5Desc': 'ஒவ்வொரு கேள்வியின் கடினத்தன்மை மற்றும் தலைப்பு பலவீனங்களைப் பாருங்கள். CSV அல்லது கூகுள் ஷீட்ஸில் ஏற்றுமதி செய்து, தேர்ச்சி பெற்றால் சான்றிதழ் PDF பதிவிறக்கவும்.',
+
+    'voice.assistant': 'AI குரல்',
+    'voice.readPage': 'பக்கத்தைப் படி',
+    'voice.stop': 'குரலை நிறுத்து',
+    'voice.speakQuestion': 'கேள்வியைக் கேள்',
+    'voice.micCommand': 'குரல் கட்டளை',
+    'voice.listening': 'கேட்கிறது...',
+    'voice.autoNarrate': 'தானியங்கி வாசிப்பு',
+    'voice.unsupportedMic': 'குரல் கட்டளைகளுக்கு Chrome அல்லது Edge மைக்ரோஃபோன் தேவை.',
   },
 } as const;
 

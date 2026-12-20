@@ -128,4 +128,48 @@ test.describe('EvalTech R5 & NFR Verification Flow', () => {
     await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('form')).toBeVisible();
   });
+
+  test('global AI Voice assistant reads active page aloud in selected language', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('evaltech_onboarding_done', 'true');
+      localStorage.setItem('evaltech_language', 'en');
+
+      const spokenLog: Array<{ text: string; lang: string }> = [];
+      (window as any).__spokenLog = spokenLog;
+
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        configurable: true,
+        writable: true,
+        value: function (this: any, text: string) {
+          this.text = text;
+          this.lang = '';
+          this.rate = 1;
+          this.pitch = 1;
+          this.voice = null;
+        },
+      });
+
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        writable: true,
+        value: {
+          cancel: () => {},
+          getVoices: () => [{ name: 'Hindi India', lang: 'hi-IN' }],
+          speak: (utterance: any) => {
+            spokenLog.push({ text: utterance?.text || '', lang: utterance?.lang || '' });
+          },
+        },
+      });
+    });
+
+    await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
+    await page.locator('select[aria-label]:visible').first().selectOption('hi');
+
+    await page.locator('[data-voice-assistant="true"] button').first().click();
+
+    const log = await page.evaluate(() => (window as any).__spokenLog);
+    expect(log.length).toBeGreaterThan(0);
+    expect(log[log.length - 1].lang).toBe('hi-IN');
+    expect(log[log.length - 1].text).toContain('साइन इन');
+  });
 });
