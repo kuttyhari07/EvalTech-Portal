@@ -262,18 +262,15 @@ export const PracticeArena: React.FC = () => {
   return (
     <div className="min-h-screen bg-pearl-50 text-midnight-900 selection:bg-indigo-brand selection:text-white pb-16">
       {/* Top Navbar */}
-      <header className="bg-midnight-950 text-white border-b border-midnight-800 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+      <header className="bg-white text-midnight-900 border-b border-pearl-200 px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to="/student/dashboard" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-brand flex items-center justify-center text-white">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <span className="text-xl font-extrabold text-white tracking-tight">
-              Eval<span className="text-indigo-glow">Tech</span>
+            <span className="text-xl font-extrabold text-midnight-950 tracking-tight">
+              Eval<span className="text-indigo-brand">Tech</span>
             </span>
           </Link>
-          <span className="text-xs font-mono font-bold uppercase bg-midnight-900 text-amber-400 px-2.5 py-1 rounded border border-midnight-800 flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5 fill-amber-400" /> Practice Arena
+          <span className="text-xs font-mono font-bold uppercase bg-amber-50 text-amber-700 px-2.5 py-1 rounded border border-amber-200 flex items-center gap-1">
+            <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Practice Arena
           </span>
         </div>
 
@@ -282,7 +279,7 @@ export const PracticeArena: React.FC = () => {
             variant="outline"
             size="sm"
             leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
-            className="bg-midnight-900 border-midnight-700 text-pearl-200 hover:text-white text-xs"
+            className="text-xs"
           >
             Dashboard
           </Button>

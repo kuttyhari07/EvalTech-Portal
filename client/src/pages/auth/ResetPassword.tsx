@@ -56,11 +56,6 @@ export const ResetPassword: React.FC = () => {
     <div className="min-h-screen bg-pearl-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center gap-2 mb-4">
-          <img
-            src="/logo.png"
-            alt="EvalTech"
-            className="w-14 h-14 rounded-full object-cover shadow-md ring-2 ring-indigo-500/30"
-          />
           <span className="text-2xl font-extrabold text-midnight-950">
             Eval<span className="text-indigo-brand">Tech</span>
           </span>

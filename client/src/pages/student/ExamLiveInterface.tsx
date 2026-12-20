@@ -1011,22 +1011,22 @@ export const StudentExamLive: React.FC = () => {
       )}
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-midnight-950 text-white border-b border-midnight-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-40 bg-white text-midnight-900 border-b border-pearl-200 px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => setIsPaletteDrawerOpen(true)}
-            className="p-2 rounded-lg bg-midnight-900 hover:bg-midnight-800 border border-midnight-700 text-pearl-300 hover:text-white transition-colors"
+            className="p-2 rounded-lg bg-pearl-100 hover:bg-pearl-200 border border-pearl-300 text-midnight-700 hover:text-midnight-950 transition-colors shrink-0"
             title="Open Question Palette"
           >
             <Grid className="w-4 h-4" />
           </button>
 
-          <div>
-            <span className="text-[10px] uppercase font-bold text-indigo-glow font-mono tracking-wider">
+          <div className="min-w-0">
+            <span className="text-[10px] uppercase font-bold text-indigo-brand font-mono tracking-wider block truncate">
               {session.exam.examCode} • {session.student.name}
             </span>
-            <h2 className="text-xs sm:text-sm font-extrabold text-white truncate max-w-[200px] sm:max-w-md">
+            <h2 className="text-xs sm:text-sm font-extrabold text-midnight-950 truncate max-w-[160px] sm:max-w-md">
               {session.exam.title}
             </h2>
           </div>
@@ -1039,10 +1039,10 @@ export const StudentExamLive: React.FC = () => {
             const isRev = Boolean(reviews[q.id]);
             const isCurr = idx === currentIndex;
 
-            let badgeClass = 'bg-midnight-900 text-pearl-400 border-midnight-800';
+            let badgeClass = 'bg-pearl-100 text-midnight-700 border-pearl-300';
             if (hasAns) badgeClass = 'bg-emerald-600 text-white border-emerald-500';
             if (isRev) badgeClass = 'bg-purple-600 text-white border-purple-500';
-            if (isCurr) badgeClass += ' ring-2 ring-indigo-glow ring-offset-1 ring-offset-midnight-950 font-bold';
+            if (isCurr) badgeClass += ' ring-2 ring-indigo-brand ring-offset-1 ring-offset-white font-bold';
 
             return (
               <button
@@ -1059,15 +1059,15 @@ export const StudentExamLive: React.FC = () => {
 
         {/* Timer & Finish Exam CTAs */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          <LanguageSwitcher dark compact showGuideButton={false} />
+          <LanguageSwitcher compact showGuideButton={false} />
           <div
             className={`px-2 sm:px-3 py-1.5 rounded-lg border font-mono text-xs sm:text-sm font-extrabold flex items-center gap-1.5 sm:gap-2 ${
               isUrgent
-                ? 'bg-rose-950/80 border-rose-500 text-rose-400 animate-pulse'
-                : 'bg-midnight-900 border-midnight-700 text-white'
+                ? 'bg-rose-50 border-rose-300 text-rose-700 animate-pulse'
+                : 'bg-pearl-100 border-pearl-300 text-midnight-950'
             }`}
           >
-            <Clock className={`w-3.5 h-3.5 ${isUrgent ? 'text-rose-400' : 'text-indigo-glow'}`} />
+            <Clock className={`w-3.5 h-3.5 ${isUrgent ? 'text-rose-600' : 'text-indigo-brand'}`} />
             <span>{timeFormatted}</span>
           </div>
 

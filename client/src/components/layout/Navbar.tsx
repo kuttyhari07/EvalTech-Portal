@@ -26,7 +26,6 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center justify-between h-16 gap-2">
           {/* Brand Logo */}
           <Link to="/" className="flex items-center gap-2 group shrink-0">
-            <img src="/logo.png" alt="EvalTech" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shadow-sm ring-2 ring-indigo-500/20 group-hover:scale-105 transition-transform" />
             <span className="text-lg sm:text-xl font-extrabold tracking-tight text-midnight-900">
               Eval<span className="text-indigo-brand">Tech</span>
             </span>

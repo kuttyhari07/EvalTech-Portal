@@ -72,11 +72,6 @@ export const VerifyCredential: React.FC = () => {
         {/* Navigation Bar */}
         <div className="flex items-center justify-between">
           <Link to="/" className="inline-flex items-center gap-2">
-            <img
-              src="/logo.png"
-              alt="EvalTech"
-              className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/40"
-            />
             <span className="text-xl font-extrabold text-white tracking-tight">
               Eval<span className="text-indigo-400">Tech</span>
             </span>

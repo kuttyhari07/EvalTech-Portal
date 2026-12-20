@@ -243,30 +243,27 @@ export const StudentDashboard: React.FC = () => {
   return (
     <div className="min-h-screen bg-pearl-50 text-midnight-900 selection:bg-indigo-brand selection:text-white flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-midnight-950 text-white border-b border-midnight-800 px-3 sm:px-8 py-3 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 bg-white text-midnight-900 border-b border-pearl-200 px-3 sm:px-8 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <Link to="/student/dashboard" className="flex items-center gap-2 shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-indigo-brand flex items-center justify-center text-white">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-            <span className="text-base sm:text-xl font-extrabold text-white tracking-tight">
-              Eval<span className="text-indigo-glow">Tech</span>
+            <span className="text-base sm:text-xl font-extrabold text-midnight-950 tracking-tight">
+              Eval<span className="text-indigo-brand">Tech</span>
             </span>
           </Link>
-          <span className="hidden md:inline text-xs font-mono font-bold uppercase bg-midnight-900 text-indigo-glow px-2.5 py-1 rounded border border-midnight-800">
+          <span className="hidden md:inline text-xs font-mono font-bold uppercase bg-indigo-50 text-indigo-brand px-2.5 py-1 rounded border border-indigo-200">
             {t('auth.studentTab')}
           </span>
         </div>
 
         {/* Student Profile Quick Bar */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <LanguageSwitcher dark compact showGuideButton />
+          <LanguageSwitcher compact showGuideButton />
           <div className="text-right hidden lg:block">
-            <div className="text-xs font-bold text-white flex items-center gap-1.5 justify-end">
+            <div className="text-xs font-bold text-midnight-950 flex items-center gap-1.5 justify-end">
               <span>{student?.name || 'Student Candidate'}</span>
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
             </div>
-            <div className="text-[11px] font-mono text-pearl-400">
+            <div className="text-[11px] font-mono text-midnight-500">
               Roll No: {student?.studentIdNumber || user?.studentIdNumber || '—'}
             </div>
           </div>
@@ -287,7 +284,7 @@ export const StudentDashboard: React.FC = () => {
             size="sm"
             onClick={() => setIsChangePasswordOpen(true)}
             leftIcon={<Key className="w-3.5 h-3.5" />}
-            className="bg-midnight-900 border-midnight-700 text-pearl-200 hover:text-white text-xs px-2 sm:px-3"
+            className="text-xs px-2 sm:px-3"
             title="Security"
           >
             <span className="hidden md:inline">Security</span>
@@ -298,7 +295,7 @@ export const StudentDashboard: React.FC = () => {
             size="sm"
             onClick={() => logout()}
             leftIcon={<LogOut className="w-3.5 h-3.5" />}
-            className="bg-midnight-900 border-midnight-700 text-rose-300 hover:text-rose-200 text-xs px-2 sm:px-3"
+            className="text-rose-600 border-rose-200 hover:bg-rose-50 text-xs px-2 sm:px-3"
             title={t('nav.signOut')}
           >
             <span className="hidden md:inline">{t('nav.signOut')}</span>

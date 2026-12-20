@@ -64,7 +64,6 @@ export const Login: React.FC = () => {
       </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <Link to="/" className="inline-flex items-center gap-2.5 mb-4 group">
-          <img src="/logo.png" alt="EvalTech" className="w-14 h-14 rounded-full object-cover shadow-md ring-2 ring-indigo-500/30 group-hover:scale-105 transition-transform" />
           <span className="text-2xl font-extrabold text-midnight-950 tracking-tight">
             Eval<span className="text-indigo-brand">Tech</span>
           </span>

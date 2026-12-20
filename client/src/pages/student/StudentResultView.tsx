@@ -210,11 +210,6 @@ export const StudentResultView: React.FC = () => {
         {/* Top Brand Link */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link to="/" className="inline-flex items-center gap-2 shrink-0">
-            <img
-              src="/logo.png"
-              alt="EvalTech"
-              className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-indigo-500/20"
-            />
             <span className="text-xl font-extrabold text-midnight-950">
               Eval<span className="text-indigo-brand">Tech</span>
             </span>

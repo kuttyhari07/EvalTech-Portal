@@ -81,20 +81,19 @@ export const DashboardLayout: React.FC = () => {
   return (
     <div className="min-h-screen bg-pearl-50 flex flex-col lg:flex-row overflow-x-hidden">
       {/* Mobile Top Header */}
-      <div className="lg:hidden flex items-center justify-between px-3 py-2.5 bg-midnight-950 text-white border-b border-midnight-800 gap-2">
+      <div className="lg:hidden flex items-center justify-between px-3 py-2.5 bg-white text-midnight-950 border-b border-pearl-200 gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <img src="/logo.png" alt="EvalTech" className="w-8 h-8 rounded-full object-cover shadow-sm ring-1 ring-white/20 shrink-0" />
-          <span className="text-base sm:text-lg font-bold truncate">
-            Eval<span className="text-indigo-glow">Tech</span>
+          <span className="text-base sm:text-lg font-extrabold tracking-tight text-midnight-950 truncate">
+            Eval<span className="text-indigo-brand">Tech</span>
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <LanguageSwitcher dark compact showGuideButton />
+          <LanguageSwitcher compact showGuideButton />
           <button
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             aria-label="Toggle sidebar navigation"
-            className="p-2 rounded-lg bg-midnight-800 text-pearl-200"
+            className="p-2 rounded-lg bg-pearl-100 text-midnight-700 hover:bg-pearl-200"
           >
             {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -104,34 +103,33 @@ export const DashboardLayout: React.FC = () => {
       {/* Mobile Backdrop Overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-midnight-950/70 backdrop-blur-xs z-30 lg:hidden"
+          className="fixed inset-0 bg-midnight-950/50 backdrop-blur-xs z-30 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-midnight-950 text-pearl-100 flex flex-col justify-between border-r border-midnight-850 transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-white text-midnight-800 flex flex-col justify-between border-r border-pearl-200 transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="p-5 flex flex-col flex-1 overflow-y-auto">
           {/* Brand */}
-          <div className="hidden lg:flex items-center gap-2.5 pb-6 border-b border-midnight-850">
-            <img src="/logo.png" alt="EvalTech" className="w-11 h-11 rounded-full object-cover shadow-sm ring-2 ring-indigo-500/30 bg-midnight-900 border border-midnight-800" />
+          <div className="hidden lg:flex items-center gap-2.5 pb-5 border-b border-pearl-200">
             <div>
-              <span className="text-xl font-extrabold tracking-tight text-white block">
-                Eval<span className="text-indigo-glow">Tech</span>
+              <span className="text-xl font-extrabold tracking-tight text-midnight-950 block">
+                Eval<span className="text-indigo-brand">Tech</span>
               </span>
-              <span className="text-[10px] text-pearl-300/70 font-mono tracking-wider uppercase">
+              <span className="text-[10px] text-midnight-500 font-mono tracking-wider uppercase">
                 {organization?.name || 'SaaS Examination'}
               </span>
             </div>
           </div>
 
           {/* Navigation Links */}
-          <div className="mt-6 space-y-1">
-            <p className="text-[10px] uppercase font-bold tracking-wider text-pearl-300/50 px-3 pb-2">
+          <div className="mt-5 space-y-1">
+            <p className="text-[10px] uppercase font-bold tracking-wider text-midnight-400 px-3 pb-2">
               {t('nav.menu')}
             </p>
             {navLinks.map((item) => {
@@ -146,10 +144,10 @@ export const DashboardLayout: React.FC = () => {
                   className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
                     isActive
                       ? 'bg-indigo-brand text-white shadow-sm'
-                      : 'text-pearl-200 hover:bg-midnight-900 hover:text-white'
+                      : 'text-midnight-700 hover:bg-pearl-100 hover:text-midnight-950'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-pearl-300/80'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-midnight-500'}`} />
                   {item.name}
                 </Link>
               );
@@ -158,14 +156,14 @@ export const DashboardLayout: React.FC = () => {
         </div>
 
         {/* User Card & Logout */}
-        <div className="p-4 border-t border-midnight-850 bg-midnight-900/40">
+        <div className="p-4 border-t border-pearl-200 bg-pearl-50/70">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-full bg-indigo-brand/20 border border-indigo-brand/40 flex items-center justify-center text-indigo-glow font-bold text-xs shrink-0">
+              <div className="w-8 h-8 rounded-full bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-brand font-bold text-xs shrink-0">
                 {user?.name.charAt(0).toUpperCase()}
               </div>
               <div className="truncate">
-                <p className="text-xs font-bold text-white truncate">{user?.name}</p>
+                <p className="text-xs font-bold text-midnight-950 truncate">{user?.name}</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <Badge variant={getRoleBadgeVariant(user?.role)} className="text-[9px] px-1.5 py-0">
                     {user?.role.replace('_', ' ')}
@@ -177,7 +175,7 @@ export const DashboardLayout: React.FC = () => {
               onClick={handleLogout}
               title={t('nav.signOut')}
               aria-label={t('nav.signOut')}
-              className="p-1.5 rounded-lg text-pearl-300/70 hover:text-rose-400 hover:bg-midnight-800 transition-colors shrink-0"
+              className="p-1.5 rounded-lg text-midnight-500 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
